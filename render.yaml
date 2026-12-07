@@ -1,0 +1,23 @@
+# Blueprint Render.com — AstroBluff Web & Serveur Multijoueur (v0.7)
+# Déploiement en 1 clic : https://render.com/deploy?repo=https://github.com/YoannDe/astrobluff-web
+services:
+  - type: web
+    name: astrobluff-multiplayer
+    runtime: node
+    region: frankfurt
+    plan: free
+    rootDir: 03-web/serveur
+    buildCommand: node --check server.js
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Obligatoire (10 caractères min.) : en production le serveur refuse de démarrer sans mot de passe.
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Render place le serveur derrière un proxy de confiance (lecture de la vraie IP cliente).
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_DATA_FILE
+        value: ./data/admin-store.json

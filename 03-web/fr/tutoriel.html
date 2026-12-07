@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AstroBluff v0.7 — Tutoriel & Disposition du plateau</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0b132b; --content: #111c3a; --card: #162447; --border: #2a3d6e;
+      --foreground: #f4f7fc; --muted-foreground: #9fb5d6;
+      --primary: #e0b341; --primary-foreground: #0b132b;
+      --secondary: #1e315e; --secondary-foreground: #f4f7fc;
+      --link: #56c2d6; --success: #2ab57d; --warning: #e0b341; --error: #e04f4a;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", sans-serif; }
+    .zone-btn { transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease; }
+    .zone-btn:hover { transform: translateY(-2px); }
+    .zone-active { box-shadow: 0 0 0 2px var(--primary); }
+    .tab-active { background: var(--primary); color: var(--primary-foreground); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- En-tête -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">Jeu de base + 4 Extensions</span>
+          <span class="text-xs text-[var(--muted-foreground)]">2 à 4 j (5–6 j ext.) · 20 min · 72 + 48 cartes</span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight mt-1">AstroBluff — Tutoriel &amp; Plateau</h1>
+      </div>
+      <!-- Onglets principaux -->
+      <nav class="flex gap-1.5 bg-[var(--card)] p-1 rounded-xl border border-[var(--border)] overflow-x-auto whitespace-nowrap">
+        <button onclick="switchTab('board')" id="tab-board" class="tab-active px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+          1. Disposition du plateau
+        </button>
+        <button onclick="switchTab('tutorial')" id="tab-tutorial" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          2. Tutoriel interactif
+        </button>
+        <button onclick="switchTab('calc')" id="tab-calc" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          3. Simulateur de score
+        </button>
+        <button onclick="switchTab('ext')" id="tab-ext" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          4. Les 4 Extensions
+        </button>
+      </nav>
+    </header>
+
+    <!-- ================================================================== -->
+    <!-- ONGLET 1 : DISPOSITION DU PLATEAU                                  -->
+    <!-- ================================================================== -->
+    <section id="panel-board" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)]">Configuration :</span>
+          <div class="flex flex-wrap gap-1">
+            <button onclick="setPlayers(2)" id="btn-p2" class="px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">2 joueurs</button>
+            <button onclick="setPlayers(3)" id="btn-p3" class="px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]">3 joueurs</button>
+            <button onclick="setPlayers(4)" id="btn-p4" class="px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]">4 joueurs</button>
+            <button onclick="setPlayers(5)" id="btn-p5" class="px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]">✦ 5 j (E4)</button>
+            <button onclick="setPlayers(6)" id="btn-p6" class="px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]">✦ 6 j (E4)</button>
+          </div>
+        </div>
+        <div id="player-metrics" class="flex flex-wrap gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] font-semibold">Seuil garanti : <span id="m-seuil" class="font-mono">11 pts</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] font-semibold">Fin de partie : <span id="m-cible" class="font-mono">46 pts</span></span>
+          <button onclick="nextPlanet()" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">
+            Changer de planète
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Schéma de table interactif (2 colonnes) -->
+        <div class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>Cliquez sur n'importe quelle zone du plateau pour voir sa règle</span>
+            <span class="font-mono">Vue de dessus</span>
+          </div>
+
+          <!-- Joueur Nord (3-4j ou 2j face à face) -->
+          <div id="seat-north" class="flex justify-center">
+            <button onclick="selectZone('player_opp')" data-zone="player_opp" class="zone-btn w-full max-w-sm rounded-xl border border-dashed border-[var(--border)] bg-[var(--content)] p-2.5 text-left cursor-pointer">
+              <div class="flex items-center justify-between text-xs font-semibold">
+                <span id="seat-north-label">Adversaire (Joueur 2)</span>
+                <span class="text-[var(--muted-foreground)]">Main secrète · Duos visibles</span>
+              </div>
+              <div class="mt-2 flex items-center justify-center gap-3">
+                <div class="flex -space-x-2">
+                  <div class="w-7 h-10 rounded bg-[var(--primary)] opacity-85 border border-[var(--border)]"></div>
+                  <div class="w-7 h-10 rounded bg-[var(--primary)] opacity-85 border border-[var(--border)]"></div>
+                  <div class="w-7 h-10 rounded bg-[var(--primary)] opacity-85 border border-[var(--border)]"></div>
+                  <div class="w-7 h-10 rounded bg-[var(--primary)] opacity-85 border border-[var(--border)]"></div>
+                </div>
+                <div class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)]">
+                  Paires de Duos (+3)
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Rangée centrale avec sièges Est/Ouest optionnels -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+            <!-- Joueur Ouest (4j) -->
+            <div id="seat-west" class="hidden sm:col-span-2">
+              <button onclick="selectZone('player_opp')" data-zone="player_opp" class="zone-btn w-full rounded-xl border border-dashed border-[var(--border)] bg-[var(--content)] p-2 text-center cursor-pointer">
+                <div class="text-xs font-semibold">Joueur 4</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-1">Main + Duos</div>
+              </button>
+            </div>
+
+            <!-- Centre de la table -->
+            <div id="table-center" class="sm:col-span-12 space-y-3 bg-[var(--content)] border border-[var(--border)] rounded-2xl p-3.5">
+              <!-- Bandeau supérieur : Planète active + Feuille de score -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button onclick="selectZone('planet')" data-zone="planet" class="zone-btn rounded-xl border border-[var(--border)] bg-[var(--card)] p-2.5 text-left cursor-pointer">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wide text-[var(--link)]">Carte Planète</span>
+                    <span id="board-planet-biome" class="text-xs text-[var(--muted-foreground)]">Monde océanique</span>
+                  </div>
+                  <div id="board-planet-name" class="text-sm font-bold mt-0.5">THALASSA</div>
+                  <div id="board-planet-rule" class="text-xs text-[var(--muted-foreground)] mt-0.5">Habitats dès 2 modules (2:4, 3:6, 4:8…)</div>
+                </button>
+
+                <button onclick="selectZone('sheet')" data-zone="sheet" class="zone-btn rounded-xl border border-[var(--border)] bg-[var(--card)] p-2.5 text-left cursor-pointer">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wide text-[var(--warning)]">Feuille de score</span>
+                    <span class="text-xs text-[var(--muted-foreground)]">Crayon requis</span>
+                  </div>
+                  <div class="text-sm font-bold mt-0.5">Score + Bluff</div>
+                  <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Bluff (+2 / +1 / −2) noté en direct, jamais effacé</div>
+                </button>
+              </div>
+
+              <!-- Les 3 emplacements principaux : Sas ouvert · Pioche · Sas scellé -->
+              <div class="grid grid-cols-3 gap-2.5">
+                <!-- Sas ouvert -->
+                <button onclick="selectZone('sas_open')" data-zone="sas_open" class="zone-btn rounded-xl border-2 border-[var(--success)] bg-[var(--card)] p-2.5 text-center cursor-pointer flex flex-col justify-between min-h-[126px]">
+                  <span class="text-xs font-bold text-[var(--success)]">SAS OUVERT</span>
+                  <div class="my-2 mx-auto w-14 h-16 rounded-lg border border-[var(--success)] bg-[var(--content)] flex flex-col items-center justify-center">
+                    <span class="text-xs font-bold">COLON</span>
+                    <span class="text-xs text-[var(--muted-foreground)]">visible</span>
+                  </div>
+                  <span class="text-xs text-[var(--muted-foreground)]">1 carte au départ</span>
+                </button>
+
+                <!-- Pioche -->
+                <button onclick="selectZone('deck')" data-zone="deck" class="zone-btn rounded-xl border-2 border-[var(--primary)] bg-[var(--card)] p-2.5 text-center cursor-pointer flex flex-col justify-between min-h-[126px]">
+                  <span class="text-xs font-bold text-[var(--primary)]">PIOCHE</span>
+                  <div class="my-2 mx-auto w-14 h-16 rounded-lg border-2 border-[var(--primary)] bg-[var(--secondary)] flex flex-col items-center justify-center">
+                    <span class="text-sm font-bold font-mono">58</span>
+                    <span class="text-xs text-[var(--muted-foreground)]">cartes</span>
+                  </div>
+                  <span class="text-xs text-[var(--muted-foreground)]">Scanner 2 · Sonde 3</span>
+                </button>
+
+                <!-- Sas scellé -->
+                <button onclick="selectZone('sas_sealed')" data-zone="sas_sealed" class="zone-btn rounded-xl border-2 border-[var(--warning)] bg-[var(--card)] p-2.5 text-center cursor-pointer flex flex-col justify-between min-h-[126px]">
+                  <span class="text-xs font-bold text-[var(--warning)]">SAS SCELLÉ</span>
+                  <div class="my-1.5 mx-auto w-14 h-14 rounded-lg border border-dashed border-[var(--warning)] bg-[var(--content)] flex flex-col items-center justify-center">
+                    <span class="text-xs font-bold">CACHÉ</span>
+                    <span id="sealed-tag-preview" class="text-xs text-[var(--warning)] font-semibold">« Colon »</span>
+                  </div>
+                  <span class="text-xs text-[var(--muted-foreground)]">Pari +2 · Contrôle</span>
+                </button>
+              </div>
+
+              <!-- Mini piste d'annonce cliquable -->
+              <div class="pt-1 border-t border-[var(--border)] flex flex-wrap items-center justify-center gap-1.5 text-xs">
+                <span class="text-[var(--muted-foreground)] font-semibold mr-1">Piste annonce :</span>
+                <button onclick="setAnnounce('Colon')" class="ann-pill px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)] font-semibold cursor-pointer">Colon</button>
+                <button onclick="setAnnounce('Habitat')" class="ann-pill px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)] font-semibold cursor-pointer">Habitat</button>
+                <button onclick="setAnnounce('Minerai')" class="ann-pill px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)] font-semibold cursor-pointer">Minerai</button>
+                <button onclick="setAnnounce('Terra.')" class="ann-pill px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)] font-semibold cursor-pointer">Terra.</button>
+                <button onclick="setAnnounce('Duo')" class="ann-pill px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)] font-semibold cursor-pointer">Duo</button>
+                <button onclick="setAnnounce('Avarie')" class="ann-pill px-2 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)] font-semibold cursor-pointer">Avarie</button>
+              </div>
+            </div>
+
+            <!-- Joueur Est (3-4j) -->
+            <div id="seat-east" class="hidden sm:col-span-2">
+              <button onclick="selectZone('player_opp')" data-zone="player_opp" class="zone-btn w-full rounded-xl border border-dashed border-[var(--border)] bg-[var(--content)] p-2 text-center cursor-pointer">
+                <div class="text-xs font-semibold">Joueur 3</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-1">Main + Duos</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Joueur Sud (Vous) -->
+          <div class="flex justify-center">
+            <button onclick="selectZone('player_you')" data-zone="player_you" class="zone-btn w-full max-w-md rounded-xl border-2 border-[var(--primary)] bg-[var(--content)] p-3 text-left cursor-pointer">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span>VOUS (Joueur 1)</span>
+                <span class="text-[var(--muted-foreground)] font-normal">Pas de main de départ !</span>
+              </div>
+              <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2">
+                  <div class="font-semibold">Main secrète</div>
+                  <div class="text-[var(--muted-foreground)] mt-0.5">Collections, Colonie (+2), Avaries (−2)</div>
+                </div>
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2">
+                  <div class="font-semibold">Devant vous (visible)</div>
+                  <div class="text-[var(--muted-foreground)] mt-0.5">Paires de Duos jouées (+3 pts sûrs)</div>
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inspecteur de zone (1 colonne) -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-col justify-between space-y-4">
+          <div id="zone-detail" class="space-y-3">
+            <!-- Rempli en JS -->
+          </div>
+          <div class="pt-3 border-t border-[var(--border)] space-y-2 text-xs">
+            <div class="font-bold">Checklist de mise en place (30 s)</div>
+            <ol class="list-decimal list-inside space-y-1 text-[var(--muted-foreground)]">
+              <li>Posez <strong>Sas ouvert</strong> et <strong>Sas scellé</strong> autour de la pioche.</li>
+              <li>Mélangez les <strong>58 cartes</strong> (Planètes &amp; aides à part).</li>
+              <li>Retournez <strong>1 carte face visible</strong> sur le Sas ouvert.</li>
+              <li>Révélez <strong>1 carte Planète</strong> (ex. Aurore IV en 1re manche).</li>
+              <li>Aucune carte distribuée : le plus jeune commence !</li>
+            </ol>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- ONGLET 2 : TUTORIEL INTERACTIF PAS À PAS                           -->
+    <!-- ================================================================== -->
+    <section id="panel-tutorial" class="hidden space-y-4">
+      <!-- Barre d'étapes -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div id="tut-steps-bar" class="flex flex-wrap gap-1.5"></div>
+        <div class="flex gap-1.5">
+          <button onclick="prevTut()" id="tut-prev" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">← Précédent</button>
+          <button onclick="nextTut()" id="tut-next" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Suivant →</button>
+        </div>
+      </div>
+
+      <!-- Carte principale du tutoriel -->
+      <div id="tut-stage" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <!-- Rempli dynamiquement en JS -->
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- ONGLET 3 : SIMULATEUR DE SCORE                                     -->
+    <!-- ================================================================== -->
+    <section id="panel-calc" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Contrôles de main -->
+        <div class="md:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+            <div>
+              <h2 class="text-base font-bold">Composez une main pour tester le barème</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Vérifiez le seuil garanti, le bonus Colonie autonome et l'effet de chaque Planète.</p>
+            </div>
+            <button onclick="resetCalc()" class="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--secondary)] cursor-pointer">Réinitialiser</button>
+          </div>
+
+          <!-- Sélecteur de planète & joueurs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-[var(--muted-foreground)]">Planète active</span>
+              <select id="calc-planet" onchange="renderCalc()" class="rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-2 text-xs">
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-semibold text-[var(--muted-foreground)]">Nombre de joueurs</span>
+              <select id="calc-np" onchange="renderCalc()" class="rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] px-2.5 py-2 text-xs">
+                <option value="2">2 joueurs (seuil 11 · cible 46)</option>
+                <option value="3" selected>3 joueurs (seuil 10 · cible 38)</option>
+                <option value="4">4 joueurs (seuil 9 · cible 32)</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Compteurs des familles -->
+          <div id="calc-counters" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+          <!-- Majorité Terraformeurs -->
+          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs cursor-pointer">
+            <input type="checkbox" id="calc-ter-maj" onchange="renderCalc()" class="accent-[var(--primary)] w-4 h-4" />
+            <span>J'ai <strong>strictement le plus de Terraformeurs</strong> à la révélation (2 min., pas d'égalité)</span>
+          </label>
+        </div>
+
+        <!-- Résultat en direct -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Décompte en direct</div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3.5 space-y-1">
+              <div class="flex items-baseline justify-between">
+                <span class="text-xs text-[var(--muted-foreground)]">Total garanti (seuil)</span>
+                <span id="calc-guar" class="text-2xl font-bold font-mono">0</span>
+              </div>
+              <div id="calc-seuil-badge" class="text-xs font-semibold pt-1"></div>
+            </div>
+
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3.5 flex items-baseline justify-between">
+              <span class="text-xs text-[var(--muted-foreground)]">Total complet (révélation)</span>
+              <span id="calc-full" class="text-2xl font-bold font-mono text-[var(--primary)]">0</span>
+            </div>
+
+            <div id="calc-colony-pill" class="rounded-xl border border-[var(--border)] p-2.5 text-xs text-center font-semibold"></div>
+
+            <div id="calc-breakdown" class="space-y-1.5 text-xs pt-2 border-t border-[var(--border)]"></div>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)]">
+            Astuce : le bonus de majorité des Terraformeurs (+4 ou +6) ne compte jamais dans le seuil garanti pour se poser.
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- ONGLET 4 : LES 4 EXTENSIONS MODULAIRES                             -->
+    <!-- ================================================================== -->
+    <section id="panel-ext" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--link)]">48 NOUVELLES CARTES · 100 % MODULAIRES</div>
+            <h2 class="text-xl font-bold mt-0.5">Découvrir les 4 Extensions d'AstroBluff</h2>
+          </div>
+          <a href="jouer.html" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] no-underline">
+            Tester les extensions dans le jeu →
+          </a>
+        </div>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Chaque extension est indépendante et porte un badge discret (<code class="font-mono text-[var(--primary)]">E1</code>, <code class="font-mono text-[var(--primary)]">E2</code>, <code class="font-mono text-[var(--primary)]">E3</code>, <code class="font-mono text-[var(--primary)]">E4</code>) pour trier facilement les cartes. Vous pouvez les combiner à volonté !
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Ext 1 -->
+          <div class="rounded-2xl border border-[#2db4cc]/50 bg-[var(--content)] p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-[#56c2d6]">★ Extension 1 · Secteurs Inconnus</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-[#126e96] text-white">E1 · 12 cartes</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Ajoute <strong>6 Planètes radicales</strong> et <strong>6 Missions secrètes (+3 pts)</strong> distribuées en début de manche :</p>
+            <ul class="text-xs space-y-1 text-[var(--foreground)]">
+              <li>• <strong>Éclipse totale :</strong> Scanner interdit le Sas ouvert · Pari +3 Bluff.</li>
+              <li>• <strong>Marché noir :</strong> Tous les Duos = +4 pts · Avarie = −3 pts.</li>
+              <li>• <strong>Gravité zéro :</strong> Chaque Colon vaut 2 pts fixes.</li>
+              <li>• <strong>Planète Miroir :</strong> Gains et pertes de Bluff <strong>doublés (×2)</strong> !</li>
+              <li>• <strong>Station Fantôme :</strong> Pas de majorité Terra. · dès 2 Terra = 3 pts chacun.</li>
+              <li>• <strong>Ceinture de Cristal :</strong> Colonie autonome +5 pts · seuil +1.</li>
+            </ul>
+            <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2.5 text-xs text-[var(--muted-foreground)]">
+              <strong class="text-[var(--primary)]">6 Missions (+3 pts) :</strong> Pionnier (≥2 Colons) · Architecte (≥2 Habitats) · Prospecteur (≥2 Minerais) · Tacticien (≥1 Duo) · Manipulateur (≥+4 Bluff) · Soute propre (0 Avarie, ≥4 cartes).
+            </div>
+          </div>
+
+          <!-- Ext 2 + Mini démo Leurre -->
+          <div class="rounded-2xl border border-[#b53864]/60 bg-[var(--content)] p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-[#f08bb0]">⚡ Extension 2 · Contrebande &amp; Sabotage</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-[#b53864] text-white">E2 · 8 cartes</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Mélangées à la pioche (dos standard) pour piéger les inspecteurs et manipuler le Sas scellé :</p>
+            <ul class="text-xs space-y-1.5">
+              <li>• <strong class="text-[#f0c351]">Leurre (×4 · 0 pt) :</strong> si un rival crie « Contrôle ! » dessus (quelle que soit l'annonce) → <strong>lui −2 Bluff, vous +3 Bluff</strong> !</li>
+              <li>• <strong class="text-[#56c2d6]">Contrebandier (×4 · Duo +3 pts) :</strong> échangez secrètement 1 carte de votre main avec le dessus du Sas scellé (sans prime ni piège ; ou piochez 1 si vide).</li>
+            </ul>
+            <div class="rounded-xl bg-[var(--card)] border border-[var(--warning)]/60 p-3 space-y-2">
+              <div class="text-xs font-bold text-[var(--primary)]">Mini-démo interactive : un adversaire scelle une carte en disant « Colon ! »</div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="demoLeurre('inspect')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#b02722] text-white cursor-pointer">Crier « Contrôle ! »</button>
+                <button onclick="demoLeurre('bet')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Parier à l'aveugle (+2)</button>
+              </div>
+              <div id="demo-leurre-out" class="text-xs text-[var(--muted-foreground)]">Cliquez pour voir l'effet d'un <strong>Leurre</strong> caché !</div>
+            </div>
+          </div>
+
+          <!-- Ext 3 -->
+          <div class="rounded-2xl border border-[#7a45b8]/60 bg-[var(--content)] p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-[#cba3ff]">❖ Extension 3 · Commandants</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-[#7a45b8] text-white">E3 · 6 cartes</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Chaque joueur reçoit <strong>1 pouvoir permanent unique</strong> pour toute la partie :</p>
+            <ul class="text-xs space-y-1">
+              <li>• <strong>Cmdt Nova :</strong> vos « Piège ! » rapportent <strong>+3 Bluff</strong> au lieu de +2.</li>
+              <li>• <strong>Amiral Kael :</strong> un « Contrôle ! » raté ne coûte que <strong>−1 Bluff</strong>.</li>
+              <li>• <strong>Ing. Lyra :</strong> vos Habitats s'activent dès <strong>2 modules</strong> (même hors Thalassa).</li>
+              <li>• <strong>Corsaire Vex :</strong> toutes vos paires de Duos valent <strong>+4 pts</strong> (+5 Marché noir).</li>
+              <li>• <strong>Mineur Soren :</strong> dès <strong>2 Minerais</strong>, bonus fixe de <strong>+2 pts</strong> (cumulable Képler-Or).</li>
+              <li>• <strong>Gouv. Aria :</strong> Colonie autonome active dès <strong>3 familles sur 4</strong>.</li>
+            </ul>
+          </div>
+
+          <!-- Ext 4 -->
+          <div class="rounded-2xl border border-[#d98a1c]/60 bg-[var(--content)] p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-[#f5b954]">✦ Extension 4 · Grand Convoi (5–6 Joueurs)</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-[#c97810] text-white">E4 · 22 cartes</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Ajoutez les <strong>20 cartes de renfort</strong> (<code class="font-mono">E4</code>) à la pioche (78 cartes de base, 86 avec Contrebande) + 2 aides de jeu :</p>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2.5 text-center">
+                <div class="text-xs font-bold text-[var(--primary)]">5 JOUEURS</div>
+                <div class="text-xs mt-1">Seuil <strong>8 pts</strong> · Cible <strong>28 pts</strong></div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">J3–J4 +1 · J5 +2 Bluff</div>
+              </div>
+              <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2.5 text-center">
+                <div class="text-xs font-bold text-[var(--primary)]">6 JOUEURS</div>
+                <div class="text-xs mt-1">Seuil <strong>8 pts</strong> · Cible <strong>26 pts</strong></div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">J3–J4 +1 · J5–J6 +2 Bluff</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const PLANETS = [
+      { id: 'aurore',   name: 'AURORE IV',       biome: 'Monde tempéré',      rule: 'Règles standard (idéale pour la 1re manche).' },
+      { id: 'thalassa', name: 'THALASSA',        biome: 'Monde océanique',    rule: 'Les Habitats rapportent dès 2 modules (2:4, 3:6, 4:8…).' },
+      { id: 'kepler',   name: 'KÉPLER-OR',       biome: 'Ceinture riche',     rule: 'Dès 3 Minerais en main, chacun vaut 2 points.' },
+      { id: 'cendre',   name: 'CENDRE ROUGE',    biome: 'Atmosphère toxique', rule: 'La majorité stricte des Terraformeurs passe à +6.' },
+      { id: 'voile',    name: 'NÉBULEUSE VOILE', biome: 'Secteur brouillé',   rule: 'La prime de pari sur le Sas scellé passe à +3 en Bluff.' },
+      { id: 'orion',    name: "ÉPAVE D'ORION",   biome: 'Cimetière orbital',  rule: '2 Duos différents = paire à 2 pts (sans effet). Paires identiques : 3 pts + effet.' },
+      { id: 'fosse',    name: 'FOSSE SOLAIRE',   biome: 'Tempête magnétique', rule: '3 Avaries ou plus en main s’inversent et valent +3 pts chacune (au lieu de −2) !' },
+      { id: 'arche',    name: 'ARCHE NOUVELLE',  biome: 'Terre promise',      rule: 'Le bonus Colonie autonome passe à +4 points.' },
+      { id: 'hyperion', name: 'HYPERION',        biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil garanti −1 (10 / 9 / 8).' },
+      { id: 'eclipse',  name: '★ ÉCLIPSE TOTALE',biome: 'Ext. 1 · Obscur',    rule: 'Scanner interdit la pose sur le Sas ouvert (tout va sur le Sas scellé). Prime de pari = +3.' },
+      { id: 'marche',   name: '★ MARCHÉ NOIR',   biome: 'Ext. 1 · Station',   rule: 'Tous les Duos valent +4 pts, mais chaque Avarie vaut −3 pts.' },
+      { id: 'gravite',  name: '★ GRAVITÉ ZÉRO',  biome: 'Ext. 1 · Orbite',    rule: 'Chaque Colon vaut 2 points fixes en main.' },
+      { id: 'miroir',   name: '★ PLANÈTE MIROIR',biome: 'Ext. 1 · Quantique', rule: 'Tous les gains et pertes de la colonne Bluff sont DOUBLÉS (×2) !' },
+      { id: 'fantome',  name: '★ STATION FANTÔME',biome:'Ext. 1 · Abandonnée',rule: 'Pas de majorité Terraformeurs ; dès 2 Terraformeurs, chacun vaut 3 pts !' },
+      { id: 'cristal',  name: '★ CEINTURE CRISTAL',biome:'Ext. 1 · Anneau',   rule: 'Colonie autonome = +5 pts, mais le seuil garanti augmente de +1.' },
+    ];
+
+    const ZONES = {
+      sas_open: {
+        tag: 'EMPLACEMENT GAUCHE',
+        title: 'Sas ouvert (face visible)',
+        points: [
+          'Commence avec 1 carte retournée face visible au début de chaque manche.',
+          'Lors d’un Scanner, vous pouvez y défausser votre carte face visible sans bluffer — utile pour recouvrir une carte qui intéresse un adversaire !',
+          'Récupérer la carte du dessus est gratuit, sans risque et sans prime.',
+        ],
+        tip: 'Le Duo Grappin permet aussi de fouiller sous la carte du dessus du Sas ouvert.'
+      },
+      deck: {
+        tag: 'CENTRE DE LA TABLE',
+        title: 'La Pioche (58 cartes)',
+        points: [
+          'Contient uniquement les 58 cartes de jeu (ni les 9 Planètes, ni les aide-mémoire, ni les marqueurs).',
+          'Action Scanner : piochez 2 cartes, gardez-en 1 en main, posez l’autre sur le Sas ouvert ou le Sas scellé.',
+          'Fin de pioche : si moins de 2 cartes restent en fin de tour (sans atterrissage), la manche s’arrête immédiatement sans bonus de fermeture.',
+        ],
+        tip: 'Le Duo Sonde regarde les 3 premières cartes, en prend 1 et remet les 2 autres dans l’ordre choisi.'
+      },
+      sas_sealed: {
+        tag: 'EMPLACEMENT DROIT · CŒUR DU BLUFF',
+        title: 'Sas scellé (face cachée + annonce)',
+        points: [
+          'Commence vide. Toute carte posée ici (via Scanner ou Larguer) est face cachée avec une annonce à voix haute (vérité ou mensonge).',
+          'Parier à l’aveugle (Récupérer la carte scellée d’un autre joueur avec annonce active) : +2 en Bluff immédiatement.',
+          '« Contrôle ! » (avant son action, 1 max/tour) : on retourne la carte. Mensonge = +2 / −2. Vérité = −2 / +1 et le contrôleur ne peut pas la prendre ce tour.',
+          'Une carte recouverte perd définitivement son annonce.',
+        ],
+        tip: 'Inclinez un coin de la carte vers l’onglet coloré correspondant (et le haut vers l’annonceur) pour ne jamais oublier qui a annoncé quoi.'
+      },
+      planet: {
+        tag: 'PAQUET SÉPARÉ · 9 CARTES',
+        title: 'Carte Planète de la manche',
+        points: [
+          'Révélez 1 nouvelle Planète au début de chaque manche : son effet modifie les priorités pour toute la table.',
+          'Utilisez Aurore IV (standard) pour la toute première manche de découverte.',
+          'Ne mélangez jamais les cartes Planète (fond sombre) dans la pioche de 58 cartes.',
+        ],
+        tip: 'Cliquez sur « Changer de planète » en haut pour parcourir les 9 planètes.'
+      },
+      sheet: {
+        tag: 'SUIVI DE PARTIE',
+        title: 'Feuille de score (Score + Bluff)',
+        points: [
+          'Notez les points de Bluff (+2 / +1 / −2) au fil de la manche dans la colonne Bluff : ils restent toujours acquis, même sur une Dernière orbite perdue.',
+          'En fin de manche, inscrivez vos points de cartes & bonus dans Score (sans réajouter Bluff).',
+          'Objectif : 46 pts (2j), 38 pts (3j), 32 pts (4j) — soit 4 à 5 manches (manche 1 : +1 Bluff pour J3 à 3j, J3/J4 à 4j).',
+        ],
+        tip: 'Aux manches suivantes, le joueur au plus bas cumul commence (rattrapage naturel).'
+      },
+      player_you: {
+        tag: 'VOTRE ZONE',
+        title: 'Votre soute (Main secrète + Duos)',
+        points: [
+          'Personne ne commence avec de cartes : vous construisez votre main en jouant.',
+          'Votre main reste cachée ; seules vos paires de Duos jouées sont posées face visible devant vous (+3 pts définitifs, involables).',
+          'Dès que votre total garanti atteint le seuil (11 / 10 / 9), annoncez « Je me pose » ou « Dernière orbite ».',
+        ],
+        tip: 'Gardez en tête la Colonie autonome (+2 pts pour 1 Colon + 1 Habitat + 1 Minerai + 1 Terraformeur) !'
+      },
+      player_opp: {
+        tag: 'ZONES ADVERSES',
+        title: 'Les autres joueurs',
+        points: [
+          'Observez les paires de Duos posées devant eux et les cartes visibles qu’ils récupèrent sur le Sas ouvert.',
+          'Le Duo Abordage permet de voler 1 carte au hasard dans la main d’un adversaire (attention aux Avaries cachées !).',
+          'On joue dans le sens horaire.',
+        ],
+        tip: 'Si un adversaire collecte déjà 2 Habitats, couvrez le 3e Habitat sur le Sas ouvert ou préparez votre atterrissage !'
+      }
+    };
+
+    let state = {
+      players: 2,
+      planetIdx: 1, // Thalassa par défaut pour montrer un effet concret
+      zone: 'sas_sealed',
+      tutStep: 0,
+      tutBluffChoice: null,
+      tutEndChoice: null,
+      tutScanDone: false,
+      tutDuoDone: false,
+      tutDumpDone: false,
+    };
+
+    function switchTab(tab) {
+      ['board', 'tutorial', 'calc', 'ext'].forEach(t => {
+        document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-[var(--muted-foreground)]');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-[var(--muted-foreground)]');
+        }
+      });
+    }
+
+    function demoLeurre(choice) {
+      const out = document.getElementById('demo-leurre-out');
+      if (choice === 'inspect') {
+        out.innerHTML = `<span class="text-[#ff8b85] font-bold">⚡ LEURRE ACTIVÉ !</span> C'était un Leurre caché sous « Colon ! » : <strong>vous perdez −2 Bluff</strong> et le poseur empoche <strong>+3 Bluff</strong> (carte bloquée ce tour) !`;
+      } else {
+        out.innerHTML = `<span class="text-[var(--success)] font-bold">Bien esquivé !</span> Vous gagnez <strong>+2 Bluff</strong> de pari à l'aveugle et récupérez le Leurre (0 pt en main) — que vous pourrez larguer à votre tour pour piéger un rival !`;
+      }
+    }
+
+    function setPlayers(n) {
+      state.players = n;
+      [2, 3, 4, 5, 6].forEach(k => {
+        const b = document.getElementById('btn-p' + k);
+        if (!b) return;
+        if (k === n) {
+          b.className = 'px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]';
+        } else {
+          b.className = 'px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]';
+        }
+      });
+      const seuils = { 2: '11 pts', 3: '10 pts', 4: '9 pts', 5: '8 pts', 6: '8 pts' };
+      const cibles = { 2: '46 pts', 3: '38 pts', 4: '32 pts', 5: '28 pts', 6: '26 pts' };
+      document.getElementById('m-seuil').textContent = seuils[n];
+      document.getElementById('m-cible').textContent = cibles[n];
+
+      const west = document.getElementById('seat-west');
+      const east = document.getElementById('seat-east');
+      const center = document.getElementById('table-center');
+      const northLabel = document.getElementById('seat-north-label');
+
+      if (n === 2) {
+        west.classList.add('hidden');
+        east.classList.add('hidden');
+        center.className = 'sm:col-span-12 space-y-3 bg-[var(--content)] border border-[var(--border)] rounded-2xl p-3.5';
+        northLabel.textContent = 'Adversaire (Joueur 2)';
+      } else if (n === 3) {
+        west.classList.add('hidden');
+        east.classList.remove('hidden');
+        center.className = 'sm:col-span-10 space-y-3 bg-[var(--content)] border border-[var(--border)] rounded-2xl p-3.5';
+        northLabel.textContent = 'Joueur 2';
+      } else {
+        west.classList.remove('hidden');
+        east.classList.remove('hidden');
+        center.className = 'sm:col-span-8 space-y-3 bg-[var(--content)] border border-[var(--border)] rounded-2xl p-3.5';
+        northLabel.textContent = 'Joueur 2';
+      }
+    }
+
+    function nextPlanet() {
+      state.planetIdx = (state.planetIdx + 1) % PLANETS.length;
+      const pl = PLANETS[state.planetIdx];
+      document.getElementById('board-planet-name').textContent = pl.name;
+      document.getElementById('board-planet-biome').textContent = pl.biome;
+      document.getElementById('board-planet-rule').textContent = pl.rule;
+    }
+
+    function setAnnounce(fam) {
+      document.getElementById('sealed-tag-preview').textContent = '« ' + fam + ' »';
+      selectZone('sas_sealed');
+    }
+
+    function selectZone(zKey) {
+      state.zone = zKey;
+      document.querySelectorAll('[data-zone]').forEach(el => {
+        el.classList.toggle('zone-active', el.getAttribute('data-zone') === zKey);
+      });
+      const z = ZONES[zKey];
+      document.getElementById('zone-detail').innerHTML = `
+        <div class="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">${z.tag}</div>
+        <h3 class="text-lg font-bold">${z.title}</h3>
+        <ul class="space-y-2 text-xs leading-relaxed">
+          ${z.points.map(pt => `<li class="flex gap-2"><span class="text-[var(--primary)] font-bold">•</span><span>${pt}</span></li>`).join('')}
+        </ul>
+        <div class="rounded-xl bg-[var(--content)] border border-[var(--border)] p-3 text-xs">
+          <span class="font-bold">Conseil : </span><span class="text-[var(--muted-foreground)]">${z.tip}</span>
+        </div>
+      `;
+    }
+
+    // ==================================================================
+    // TUTORIEL INTERACTIF (7 ÉTAPES)
+    // ==================================================================
+    const TUT_STEPS = [
+      { short: '1. Départ', title: 'Mise en place d’une manche' },
+      { short: '2. Scanner', title: 'Action : Scanner 2 cartes' },
+      { short: '3. Bluff', title: 'Le dilemme du Sas scellé (interactif)' },
+      { short: '4. Duos', title: 'Poser une paire de Duos' },
+      { short: '5. Colonie', title: 'Décrocher la Colonie autonome (+2)' },
+      { short: '6. Avarie', title: 'Larguer une Avarie (−2)' },
+      { short: '7. Fin', title: '« Je me pose » ou « Dernière orbite » ?' },
+    ];
+
+    function renderTutorial() {
+      const bar = document.getElementById('tut-steps-bar');
+      bar.innerHTML = TUT_STEPS.map((s, i) => `
+        <button onclick="goTut(${i})" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${i === state.tutStep ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'}">${s.short}</button>
+      `).join('');
+      document.getElementById('tut-prev').disabled = state.tutStep === 0;
+      document.getElementById('tut-prev').style.opacity = state.tutStep === 0 ? '0.45' : '1';
+      document.getElementById('tut-next').textContent = state.tutStep === TUT_STEPS.length - 1 ? 'Tester le simulateur →' : 'Suivant →';
+
+      const st = document.getElementById('tut-stage');
+      const cur = TUT_STEPS[state.tutStep];
+      let body = '';
+
+      if (state.tutStep === 0) {
+        body = `
+          <p class="text-sm text-[var(--muted-foreground)]">Vous jouez à 2 joueurs (<strong>seuil garanti : 11 pts</strong>, <strong>objectif : 46 pts</strong>). Au début de la manche, personne n’a de carte en main. On retourne 1 carte sur le <strong>Sas ouvert</strong> (<em>Minerai</em>) et 1 carte <strong>Planète</strong> : <strong>Thalassa</strong> (Habitats dès 2 modules !).</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-xl border border-[var(--success)] bg-[var(--content)] p-3 text-center">
+              <div class="text-xs font-bold text-[var(--success)]">SAS OUVERT</div>
+              <div class="mt-2 font-bold">Minerai (+1 pt)</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Face visible</div>
+            </div>
+            <div class="rounded-xl border border-[var(--primary)] bg-[var(--content)] p-3 text-center">
+              <div class="text-xs font-bold text-[var(--primary)]">PIOCHE</div>
+              <div class="mt-2 font-bold font-mono">57 cartes</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Face cachée</div>
+            </div>
+            <div class="rounded-xl border border-[var(--warning)] bg-[var(--content)] p-3 text-center">
+              <div class="text-xs font-bold text-[var(--warning)]">PLANÈTE ACTIVE</div>
+              <div class="mt-2 font-bold">THALASSA</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Habitats dès 2 modules (2:4, 3:6…)</div>
+            </div>
+          </div>
+        `;
+      } else if (state.tutStep === 1) {
+        body = `
+          <p class="text-sm text-[var(--muted-foreground)]">C’est votre tour. Vous choisissez <strong>Scanner</strong> : vous piochez 2 cartes secrètement et découvrez un <strong>Colon</strong> et une <strong>Avarie</strong>.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3.5 space-y-1">
+              <div class="text-xs font-bold text-[var(--primary)]">CARTE 1 · GARDÉE EN MAIN</div>
+              <div class="font-bold">Colon — Pilote de navette</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Plus tu en as, plus ils rapportent (1→0, 2→1, 3→3, 4→6, 5→10…) · Compte pour la Colonie autonome.</div>
+            </div>
+            <div class="rounded-xl border border-[var(--error)] bg-[var(--content)] p-3.5 space-y-1">
+              <div class="text-xs font-bold text-[var(--error)]">CARTE 2 · À POSER SUR UN SAS</div>
+              <div class="font-bold">Avarie — Fuite d'oxygène (−2 pts)</div>
+              <div class="text-xs text-[var(--muted-foreground)]">Plutôt que de la montrer, posez-la face cachée sur le Sas scellé !</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button onclick="state.tutScanDone = true; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Sceller l’Avarie en bluffant « C’est un Habitat ! »
+            </button>
+            ${state.tutScanDone ? `<span class="text-xs font-semibold text-[var(--success)]">✓ Posée face cachée sur le Sas scellé, coin pointé vers HABITAT ! Votre adversaire va devoir décider…</span>` : ''}
+          </div>
+        `;
+      } else if (state.tutStep === 2) {
+        let feedback = '';
+        if (state.tutBluffChoice === 'bet') {
+          feedback = `
+            <div class="rounded-xl border border-[var(--warning)] bg-[var(--content)] p-3.5 text-xs space-y-1">
+              <div class="font-bold text-[var(--warning)]">Résultat du pari à l’aveugle :</div>
+              <p>Vous notez aussitôt <strong>+2 dans votre colonne Bluff</strong>, puis vous regardez la carte en secret… <strong>Aïe, c’était une Avarie !</strong> Vous avez gagné +2 en Bluff, mais il vous faudra 1 tour pour la larguer (ou subir −2 en fin de manche).</p>
+            </div>`;
+        } else if (state.tutBluffChoice === 'check') {
+          feedback = `
+            <div class="rounded-xl border border-[var(--success)] bg-[var(--content)] p-3.5 text-xs space-y-1">
+              <div class="font-bold text-[var(--success)]">Résultat du « Contrôle ! » :</div>
+              <p>On retourne la carte face visible : <strong>c’était une Avarie ! Mensonge démasqué !</strong> Vous notez <strong>+2</strong> en Bluff, votre adversaire note <strong>−2</strong>, et vous jouez ensuite votre tour normalement (sans prendre l’Avarie !).</p>
+              <p class="text-[var(--muted-foreground)]">*(Attention : si l’annonce avait été vraie, vous auriez noté −2, l’annonceur +1, et vous n’auriez pas pu prendre cette carte ce tour.)*</p>
+            </div>`;
+        }
+        body = `
+          <p class="text-sm text-[var(--muted-foreground)]">Inversons les rôles ! Votre adversaire pose une carte face cachée sur le <strong>Sas scellé</strong> et annonce <strong>« Habitat ! »</strong> (qui vous intéresse sur Thalassa). Que faites-vous ?</p>
+          <div class="flex flex-wrap gap-2.5">
+            <button onclick="state.tutBluffChoice='bet'; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] border border-[var(--border)] cursor-pointer">
+              Option A : Parier à l’aveugle (+2 Bluff)
+            </button>
+            <button onclick="state.tutBluffChoice='check'; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Option B : Crier « Contrôle ! » (+2 / −2)
+            </button>
+          </div>
+          ${feedback || '<p class="text-xs text-[var(--muted-foreground)]">Cliquez sur l’une des deux options ci-dessus pour voir la résolution.</p>'}
+        `;
+      } else if (state.tutStep === 3) {
+        body = `
+          <p class="text-sm text-[var(--muted-foreground)]">Après votre action principale, vous avez <strong>2 cartes Grappin</strong> identiques en main. Vous pouvez poser autant de paires de Duos que vous le souhaitez devant vous.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button onclick="state.tutDuoDone=true; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Poser la paire de Grappins (+3 pts + effet)
+            </button>
+          </div>
+          ${state.tutDuoDone ? `
+            <div class="rounded-xl border border-[var(--success)] bg-[var(--content)] p-3.5 text-xs space-y-1">
+              <div class="font-bold text-[var(--success)]">✓ Paire posée devant vous : +3 points définitifs !</div>
+              <p>Vous fouillez secrètement tout le <strong>Sas scellé</strong> (même les cartes enterrées), récupérez un <strong>Habitat</strong> que vous aviez planqué plus tôt, et remettez les autres cartes dans le même ordre et le même sens.</p>
+            </div>` : ''}
+        `;
+      } else if (state.tutStep === 4) {
+        body = `
+          <p class="text-sm text-[var(--muted-foreground)]">Regardez votre main : vous venez d’assembler au moins une carte de chacune des 4 familles de colonisation !</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-center">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-2.5"><div class="font-bold">1 Colon</div><div class="text-[var(--muted-foreground)]">0 pt</div></div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-2.5"><div class="font-bold">2 Habitats</div><div class="text-[var(--success)] font-semibold">4 pts (Thalassa)</div></div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-2.5"><div class="font-bold">1 Minerai</div><div class="text-[var(--muted-foreground)]">1 pt</div></div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-2.5"><div class="font-bold">1 Terraformeur</div><div class="text-[var(--muted-foreground)]">1 pt</div></div>
+          </div>
+          <div class="rounded-xl border-2 border-[var(--warning)] bg-[var(--content)] p-3 text-center text-xs font-bold">
+            ★ BONUS COLONIE AUTONOME DÉBLOQUÉ : +2 POINTS ! → Sous-total main : 8 pts (+3 pts de Grappin = 11 pts !)
+          </div>
+        `;
+      } else if (state.tutStep === 5) {
+        body = `
+          <p class="text-sm text-[var(--muted-foreground)]">Mais si un adversaire vous a refilé une <strong>Avarie (−2 pts)</strong>, votre total garanti retombe à 9 pts (sous le seuil de 11). Les Avaries ne se jouent pas : pour vous en débarrasser volontairement, il faut choisir l’action <strong>Larguer</strong>.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button onclick="state.tutDumpDone=true; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--error)] text-white cursor-pointer">
+              Larguer l’Avarie sur le Sas scellé (tour entier)
+            </button>
+            ${state.tutDumpDone ? `<span class="text-xs font-semibold text-[var(--success)]">✓ Avarie évacuée ! Votre total garanti remonte à 11 pts (≥ 11) et vous pouvez annoncer un mensonge… ou « Avarie » pour piéger un contrôle !</span>` : ''}
+          </div>
+        `;
+      } else if (state.tutStep === 6) {
+        let res = '';
+        if (state.tutEndChoice === 'pose') {
+          res = `
+            <div class="rounded-xl border border-[var(--success)] bg-[var(--content)] p-3.5 text-xs space-y-1">
+              <div class="font-bold text-[var(--success)]">« Je me pose ! » (choix prudent)</div>
+              <p>On révèle aussitôt : vous avez <strong>11 pts</strong> (main 8 + Duos 3), l’adversaire a <strong>7 pts</strong>. Vous êtes strictement premier → bonus <strong>+1</strong> ! Vous marquez <strong>12 pts</strong>, l’adversaire marque <strong>7 pts</strong>.</p>
+            </div>`;
+        } else if (state.tutEndChoice === 'orbite') {
+          res = `
+            <div class="rounded-xl border border-[var(--warning)] bg-[var(--content)] p-3.5 text-xs space-y-1">
+              <div class="font-bold text-[var(--warning)]">« Dernière orbite ! » (quitte ou double)</div>
+              <p>L’adversaire joue <strong>1 dernier tour</strong>. S’il reste derrière (ex. 9 pts vs vos 11 pts) : vous marquez <strong>13 pts</strong> (11 + 2 de bonus !) et il ne marque que ses <strong>Duos + Bluff</strong> (sa main est perdue !). Mais s’il atteint <strong>11 pts ou plus</strong> : c’est <strong>vous</strong> qui ne gardez que vos Duos (3 pts) + Bluff !</p>
+            </div>`;
+        }
+        body = `
+          <p class="text-sm text-[var(--muted-foreground)]">En fin de tour, votre <strong>total garanti</strong> atteint <strong>11 pts</strong> (seuil à 2 joueurs : 11 pts). Deux façons de fermer la manche :</p>
+          <div class="flex flex-wrap gap-2.5">
+            <button onclick="state.tutEndChoice='pose'; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] border border-[var(--border)] cursor-pointer">
+              Annoncer « Je me pose » (+1 si 1er)
+            </button>
+            <button onclick="state.tutEndChoice='orbite'; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Tenter « Dernière orbite » (+2, quitte ou double)
+            </button>
+          </div>
+          ${res || '<p class="text-xs text-[var(--muted-foreground)]">Testez les deux fins de manche pour voir la différence de score.</p>'}
+        `;
+      }
+
+      st.innerHTML = `
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">Étape ${state.tutStep + 1} sur ${TUT_STEPS.length}</div>
+            <h2 class="text-lg font-bold">${cur.title}</h2>
+          </div>
+        </div>
+        ${body}
+      `;
+    }
+
+    function goTut(i) { state.tutStep = i; renderTutorial(); }
+    function prevTut() { if (state.tutStep > 0) { state.tutStep--; renderTutorial(); } }
+    function nextTut() {
+      if (state.tutStep < TUT_STEPS.length - 1) { state.tutStep++; renderTutorial(); }
+      else { switchTab('calc'); }
+    }
+
+    // ==================================================================
+    // SIMULATEUR DE SCORE EN DIRECT
+    // ==================================================================
+    const CALC_FIELDS = [
+      { key: 'colon', label: 'Colons (max 8)', max: 8, min: 0 },
+      { key: 'hab',   label: 'Habitats (max 7)', max: 7, min: 0 },
+      { key: 'min',   label: 'Minerais (max 9)', max: 9, min: 0 },
+      { key: 'ter',   label: 'Terraformeurs (max 6)', max: 6, min: 0 },
+      { key: 'av',    label: 'Avaries en main (max 8)', max: 8, min: 0 },
+      { key: 'duo',   label: 'Paires de Duos (3 pts)', max: 8, min: 0 },
+      { key: 'duo3',  label: 'Paires boostées planète (4 pts)', max: 5, min: 0 },
+      { key: 'bluff', label: 'Colonne Bluff (paris/contrôles)', max: 12, min: -10 },
+    ];
+    let calcVals = { colon: 2, hab: 3, min: 1, ter: 1, av: 0, duo: 1, duo3: 0, bluff: 1 };
+
+    function initCalc() {
+      const sel = document.getElementById('calc-planet');
+      sel.innerHTML = PLANETS.map(p => `<option value="${p.id}">${p.name} — ${p.biome}</option>`).join('');
+      renderCalc();
+    }
+
+    function stepCalc(k, d) {
+      const f = CALC_FIELDS.find(x => x.key === k);
+      calcVals[k] = Math.max(f.min, Math.min(f.max, calcVals[k] + d));
+      renderCalc();
+    }
+
+    function resetCalc() {
+      calcVals = { colon: 0, hab: 0, min: 0, ter: 0, av: 0, duo: 0, duo3: 0, bluff: 0 };
+      document.getElementById('calc-ter-maj').checked = false;
+      renderCalc();
+    }
+
+    function renderCalc() {
+      const pl = document.getElementById('calc-planet').value;
+      const np = parseInt(document.getElementById('calc-np').value, 10);
+      const terMaj = document.getElementById('calc-ter-maj').checked;
+
+      const cont = document.getElementById('calc-counters');
+      cont.innerHTML = CALC_FIELDS.map(f => `
+        <div class="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--content)] px-3 py-2 text-xs">
+          <span class="font-medium">${f.label}</span>
+          <div class="flex items-center gap-2">
+            <button onclick="stepCalc('${f.key}', -1)" class="w-6 h-6 rounded-md bg-[var(--secondary)] font-bold cursor-pointer">−</button>
+            <span class="w-6 text-center font-mono font-bold">${calcVals[f.key]}</span>
+            <button onclick="stepCalc('${f.key}', 1)" class="w-6 h-6 rounded-md bg-[var(--secondary)] font-bold cursor-pointer">+</button>
+          </div>
+        </div>
+      `).join('');
+
+      const pCol = calcVals.colon * (calcVals.colon - 1) / 2;
+      const habMin = pl === 'thalassa' ? 2 : 3;
+      const pHab = calcVals.hab >= habMin ? calcVals.hab * 2 : 0;
+      const pMin = (pl === 'kepler' && calcVals.min >= 3) ? calcVals.min * 2 : calcVals.min;
+      const pTerBase = calcVals.ter;
+      const hasColony = calcVals.colon >= 1 && calcVals.hab >= 1 && calcVals.min >= 1 && calcVals.ter >= 1;
+      const pColony = hasColony ? (pl === 'arche' ? 4 : 2) : 0;
+      const pAv = (pl === 'fosse' && calcVals.av >= 3) ? (calcVals.av * 3) : (calcVals.av * -2);
+      const pDuo = calcVals.duo * 3 + calcVals.duo3 * 4;
+      const pBluff = calcVals.bluff;
+
+      const guar = pCol + pHab + pMin + pTerBase + pColony + pAv + pDuo + pBluff;
+      const terBonus = (terMaj && calcVals.ter >= 2) ? (pl === 'cendre' ? 6 : 4) : 0;
+      const full = guar + terBonus;
+
+      const baseSeuil = { 2: 11, 3: 10, 4: 9 }[np];
+      const seuil = pl === 'hyperion' ? baseSeuil - 1 : baseSeuil;
+
+      document.getElementById('calc-guar').textContent = guar + ' pts';
+      document.getElementById('calc-full').textContent = full + ' pts';
+      const sb = document.getElementById('calc-seuil-badge');
+      if (guar >= seuil) {
+        sb.className = 'text-xs font-semibold pt-1 text-[var(--success)]';
+        sb.textContent = `✓ Seuil garanti atteint (${seuil} pts) : vous pouvez vous poser !`;
+      } else {
+        sb.className = 'text-xs font-semibold pt-1 text-[var(--muted-foreground)]';
+        sb.textContent = `Il manque ${seuil - guar} pt(s) pour le seuil garanti (${seuil} pts).`;
+      }
+
+      const cp = document.getElementById('calc-colony-pill');
+      if (hasColony) {
+        cp.className = 'rounded-xl border border-[var(--success)] bg-[var(--content)] p-2.5 text-xs text-center font-bold text-[var(--success)]';
+        cp.textContent = `★ Colonie autonome active : +${pColony} pts`;
+      } else {
+        cp.className = 'rounded-xl border border-[var(--border)] bg-[var(--content)] p-2.5 text-xs text-center text-[var(--muted-foreground)]';
+        cp.textContent = `Colonie autonome : 1 Colon + 1 Habitat + 1 Minerai + 1 Terraformeur (+${pl === 'arche' ? 4 : 2} pts)`;
+      }
+
+      const rows = [
+        ['Colons', pCol],
+        ['Habitats', pHab],
+        ['Minerai', pMin],
+        ['Terraformeurs (cartes)', pTerBase],
+        ['Colonie autonome', pColony],
+        ['Avaries', pAv],
+        ['Paires de Duos', pDuo],
+        ['Colonne Bluff', pBluff],
+        ['Majorité Terraformeurs (hors seuil)', terBonus],
+      ];
+      document.getElementById('calc-breakdown').innerHTML = rows.map(([l, v]) => `
+        <div class="flex justify-between">
+          <span class="text-[var(--muted-foreground)]">${l}</span>
+          <span class="font-mono font-semibold ${v < 0 ? 'text-[var(--error)]' : ''}">${v > 0 ? '+' + v : v}</span>
+        </div>
+      `).join('');
+    }
+
+    // Initialisation
+    setPlayers(2);
+    selectZone('sas_sealed');
+    renderTutorial();
+    initCalc();
+  </script>
+</body>
+</html>

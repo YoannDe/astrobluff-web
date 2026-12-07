@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AstroBluff — Play Online (Solo &amp; Multiplayer)</title>
+  <style>
+    :root {
+      --bg: #091024;
+      --bg2: #0f1a38;
+      --panel: #142246;
+      --panel2: #1a2c59;
+      --border: #2a3f73;
+      --text: #f3f6fc;
+      --muted: #9ab0d4;
+      --gold: #e5b842;
+      --cyan: #54c5d9;
+      --teal: #1ca68a;
+      --red: #d94841;
+      --purple: #9b59d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 15%, #162652 0%, #091024 55%, #060b1a 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 120ms ease, filter 120ms ease, opacity 120ms ease;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 12px 14px 28px; }
+    .hidden { display: none !important; }
+
+    /* Top HUD */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; background: rgba(15, 26, 56, 0.92); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px; margin-bottom: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; color: var(--gold); letter-spacing: 0.3px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill-gold { background: rgba(229,184,66,0.18); border-color: var(--gold); color: var(--gold); }
+    .pill-cyan { background: rgba(84,197,217,0.16); border-color: var(--cyan); color: var(--cyan); }
+    .pill-teal { background: rgba(28,166,138,0.2); border-color: var(--teal); color: #5ce6c8; }
+    .pill-red  { background: rgba(217,72,65,0.22); border-color: var(--red); color: #ff9c96; }
+
+    .btn {
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700;
+      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-primary { background: var(--gold); color: #091024; border-color: var(--gold); }
+    .btn-teal    { background: var(--teal); color: #fff; border-color: #27c7a7; }
+    .btn-red     { background: var(--red); color: #fff; border-color: #f0655e; }
+    .btn-cyan    { background: #167fa1; color: #fff; border-color: var(--cyan); }
+    .btn-sm      { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    /* Lobby */
+    .lobby {
+      max-width: 680px; margin: 28px auto; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 20px; padding: 26px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    }
+    .lobby h2 { margin: 0 0 6px; font-size: 26px; color: var(--gold); }
+    .lobby p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .opt-group { margin-bottom: 16px; }
+    .opt-label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+    .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+    .seg button { flex: 1; min-width: 110px; padding: 10px; border-radius: 10px; background: var(--bg2); color: var(--text); border: 1px solid var(--border); font-weight: 700; font-size: 13px; }
+    .seg button.active { background: var(--gold); color: #091024; border-color: var(--gold); }
+    select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; background: var(--bg2);
+      color: var(--text); border: 1px solid var(--border); font-size: 13px; font-family: inherit;
+    }
+
+    /* Opponents row */
+    .opponents {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px; margin-bottom: 12px;
+    }
+    .opp-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 12px; position: relative;
+    }
+    .opp-card.active-turn { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(229,184,66,0.28); }
+    .opp-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    .opp-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .opp-duos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .mini-chip {
+      padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff;
+    }
+    .speech {
+      margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 12px;
+      background: rgba(84,197,217,0.14); border: 1px solid rgba(84,197,217,0.35); color: #d6f5fc;
+    }
+
+    /* Main board grid */
+    .table-grid {
+      display: grid; grid-template-columns: 1fr 290px; gap: 12px; margin-bottom: 12px;
+    }
+    @media (max-width: 900px) { .table-grid { grid-template-columns: 1fr; } }
+
+    .center-board {
+      background: linear-gradient(180deg, rgba(20,34,70,0.88), rgba(12,21,46,0.92));
+      border: 1px solid var(--border); border-radius: 18px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .planet-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 9px 12px; border-radius: 12px;
+      background: linear-gradient(90deg, rgba(11,19,43,0.92), rgba(20,34,70,0.82));
+      border: 1.5px solid rgba(229,184,66,0.42);
+    }
+    .planet-left { display: flex; align-items: center; gap: 10px; }
+    .planet-thumb {
+      width: 48px; height: 48px; border-radius: 10px; object-fit: cover;
+      border: 1.5px solid var(--gold); box-shadow: 0 4px 10px rgba(0,0,0,0.45); flex-shrink: 0;
+    }
+    .planet-banner .pname { font-size: 15px; font-weight: 800; color: var(--gold); letter-spacing: 0.4px; }
+    .planet-banner .prule { font-size: 12.5px; color: var(--text); max-width: 520px; line-height: 1.35; }
+
+    .piles-row {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: stretch;
+    }
+    @media (max-width: 600px) { .piles-row { grid-template-columns: 1fr; } }
+
+    .pile-slot {
+      background: rgba(9,16,36,0.58); border: 1.5px dashed var(--border); border-radius: 14px;
+      padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      gap: 8px; min-height: 292px; text-align: center;
+    }
+    .pile-slot.open-slot   { border-color: rgba(28,166,138,0.65); }
+    .pile-slot.deck-slot   { border-color: rgba(84,197,217,0.65); }
+    .pile-slot.sealed-slot { border-color: rgba(229,184,66,0.75); }
+    .pile-title { font-size: 12px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; }
+    .pile-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
+
+    /* Visual Playing Card — Large Poker size with gouache artwork */
+    .gcard {
+      width: 152px; min-height: 214px; border-radius: 13px; padding: 6px;
+      background: #f8f9fc; color: #131b2e; border: 2.5px solid #1a4d8c;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.85);
+      position: relative; text-align: center; overflow: hidden;
+      user-select: none; transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+    .gcard.clickable { cursor: pointer; }
+    .gcard.clickable:hover { transform: translateY(-7px) scale(1.02); box-shadow: 0 18px 32px rgba(0,0,0,0.55); }
+    .gcard.selected { box-shadow: 0 0 0 3px var(--gold), 0 16px 28px rgba(0,0,0,0.55); transform: translateY(-7px); }
+    .gcard.sm { width: 132px; min-height: 186px; padding: 5px; border-radius: 12px; }
+    .modal-cards .gcard { width: 162px; min-height: 228px; }
+    .modal-cards .gcard.sm { width: 136px; min-height: 192px; }
+
+    .gcard-head {
+      border-radius: 8px; padding: 5px 6px; color: #fff; font-weight: 800; font-size: 11px;
+      letter-spacing: 0.4px; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center; gap: 5px; position: relative;
+    }
+    .gcard.sm .gcard-head { font-size: 10px; padding: 4px 5px; }
+    .gcard-head-ico { position: absolute; left: 5px; width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; opacity: 0.95; }
+    .gcard-head-ico svg { width: 14px; height: 14px; }
+    .gcard-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 2px; }
+    .gcard-tag { font-size: 8.5px; font-weight: 800; padding: 1.5px 5px; border-radius: 5px; border: 1px solid currentColor; white-space: nowrap; flex-shrink: 0; }
+    .gcard-sub { font-size: 9.5px; font-style: italic; color: #3b4a62; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: right; }
+    .gcard.sm .gcard-sub { font-size: 8.5px; }
+
+    .gcard-art {
+      position: relative; width: 100%; height: 108px; border-radius: 8px; overflow: hidden;
+      border: 1.5px solid #1a4d8c; background: #0f1b38;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .gcard.sm .gcard-art { height: 92px; }
+    .modal-cards .gcard .gcard-art { height: 118px; }
+    .modal-cards .gcard.sm .gcard-art { height: 96px; }
+    .gcard-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .gcard-art-fallback { display: none; align-items: center; justify-content: center; width: 100%; height: 100%; }
+    .gcard-art.no-img img { display: none; }
+    .gcard-art.no-img .gcard-art-fallback { display: flex; }
+
+    .gcard-foot { border-radius: 8px; padding: 5px 4px; font-size: 10px; font-weight: 800; line-height: 1.22; color: #131b2e; }
+    .gcard.sm .gcard-foot { font-size: 9px; padding: 4px 3px; }
+
+    .gcard-back {
+      width: 152px; min-height: 214px; border-radius: 13px; position: relative; overflow: hidden;
+      background-color: #0b132b; background-size: cover; background-position: center;
+      border: 2.5px solid var(--gold); color: var(--gold);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.48); text-align: center; padding: 8px 6px;
+    }
+    .gcard-back::before { content: ""; position: absolute; inset: 4px; border-radius: 9px; border: 1px solid rgba(229,184,66,0.55); pointer-events: none; }
+    .gcard-back.sm { width: 132px; min-height: 186px; }
+    .gcard-back-band { position: relative; z-index: 2; width: 100%; padding: 5px 6px; border-radius: 7px; background: rgba(8, 14, 34, 0.84); border: 1px solid rgba(229,184,66,0.45); backdrop-filter: blur(2px); }
+    .gcard-back-logo { font-size: 9px; font-weight: 900; letter-spacing: 2px; color: var(--gold); line-height: 1.1; }
+    .gcard-back-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: 0.5px; color: #eef4ff; line-height: 1.25; }
+    .gcard-empty {
+      width: 152px; min-height: 214px; border-radius: 13px;
+      border: 2px dashed rgba(154,176,212,0.3); color: var(--muted);
+      display: flex; align-items: center; justify-content: center; font-size: 12.5px; padding: 8px;
+    }
+
+    /* 6-tab claim indicator */
+    .ann-track {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%;
+    }
+    .ann-chip {
+      padding: 3px 4px; border-radius: 6px; font-size: 10px; font-weight: 700;
+      background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid transparent;
+    }
+    .ann-chip.lit { color: #fff; border-color: var(--gold); box-shadow: 0 0 8px rgba(229,184,66,0.45); }
+
+    /* Log panel */
+    .log-panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      padding: 12px; display: flex; flex-direction: column; max-height: 360px;
+    }
+    .log-panel h3 { margin: 0 0 8px; font-size: 13px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; }
+    .log-list {
+      overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 5px;
+      font-size: 12px; line-height: 1.35; padding-right: 4px;
+    }
+    .log-item { padding: 5px 8px; border-radius: 8px; background: rgba(9,16,36,0.55); border-left: 3px solid var(--border); }
+    .log-item.bluff { border-left-color: var(--gold); }
+    .log-item.alert { border-left-color: var(--red); }
+    .log-item.good  { border-left-color: var(--teal); }
+
+    /* Player dock */
+    .player-dock {
+      background: var(--panel); border: 2px solid var(--border); border-radius: 18px;
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .player-dock.your-turn { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(229,184,66,0.22); }
+    .action-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--bg2);
+      border: 1px solid var(--border);
+    }
+    .phase-msg { font-size: 13.5px; font-weight: 700; }
+    .hand-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; min-height: 136px; }
+    .duos-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(5, 9, 20, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+    }
+    .modal {
+      width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto;
+      background: var(--panel); border: 2px solid var(--gold); border-radius: 18px;
+      padding: 20px; box-shadow: 0 24px 70px rgba(0,0,0,0.65);
+    }
+    .modal h3 { margin: 0 0 6px; font-size: 20px; color: var(--gold); }
+    .modal p  { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+    .modal-cards { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 14px 0; }
+    .ann-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .score-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; }
+    .score-table th, .score-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .score-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .rules-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .rules-tab { padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--bg2); color: var(--muted); border: 1px solid var(--border); }
+    .rules-tab.active { background: var(--gold); color: #091024; border-color: var(--gold); }
+    .rules-box { background: rgba(9,16,36,0.58); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+    .rules-box h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--text); }
+    .rules-box strong { color: var(--text); }
+    .rules-box ul { margin: 6px 0 0; padding-left: 18px; }
+    .rules-box li { margin-bottom: 5px; }
+    .orbit-banner {
+      padding: 8px 12px; border-radius: 10px; background: rgba(217,72,65,0.22);
+      border: 1px solid var(--red); color: #ffd4d1; font-size: 13px; font-weight: 700; text-align: center;
+      margin-bottom: 10px;
+    }
+    .log-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .log-header h3 { margin: 0; }
+    .log-toggle-btn { display: none; }
+    .score-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+    /* MODULAR EXPANSIONS & LICENSE KEYS */
+    .ext-panel {
+      margin: 18px 0; padding: 14px; border-radius: 14px;
+      background: rgba(8, 15, 36, 0.72); border: 1px solid rgba(229, 184, 66, 0.28);
+    }
+    .ext-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .ext-header h3 { margin: 0; font-size: 14px; font-weight: 800; color: var(--gold); letter-spacing: 0.4px; text-transform: uppercase; }
+    .ext-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 12px; }
+    .ext-card {
+      display: flex; flex-direction: column; gap: 6px; padding: 10px 11px; border-radius: 11px;
+      background: rgba(20, 34, 72, 0.72); border: 1.5px solid var(--border);
+    }
+    .ext-card.locked { opacity: 0.84; background: rgba(14, 23, 50, 0.65); }
+    .ext-card.unlocked { border-color: rgba(27, 179, 152, 0.5); }
+    .ext-card.enabled { border-color: var(--gold); background: rgba(34, 52, 102, 0.85); box-shadow: 0 0 0 1px rgba(229, 184, 66, 0.25); }
+    .ext-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .ext-title { font-size: 13px; font-weight: 800; color: #fff; line-height: 1.25; }
+    .ext-sym { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-size: 11px; font-weight: 900; color: #fff; margin-right: 5px; }
+    .ext-desc { font-size: 11.5px; color: var(--muted); line-height: 1.35; flex: 1; }
+    .ext-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); }
+    .ext-badge { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .ext-badge.b-lock { background: rgba(214,69,65,0.16); color: #ff9c96; border: 1px solid rgba(214,69,65,0.35); }
+    .ext-badge.b-ok   { background: rgba(27,179,152,0.18); color: #5ce6c8; border: 1px solid rgba(27,179,152,0.45); }
+    .ext-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer; color: #fff; user-select: none; }
+    .ext-toggle input { width: 16px; height: 16px; accent-color: var(--gold); cursor: pointer; }
+    .ext-info-btn { font-size: 11px; font-weight: 700; color: var(--cyan); background: transparent; padding: 2px 5px; border-radius: 6px; border: 1px solid rgba(45,180,204,0.3); }
+    .lic-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .lic-input {
+      flex: 1; min-width: 190px; background: #0d193a; color: #fff; border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 9px 11px; font-family: ui-monospace, monospace; font-size: 13px; letter-spacing: 0.7px; text-transform: uppercase;
+    }
+    .lic-input:focus { outline: none; border-color: var(--gold); }
+    .lic-msg { margin-top: 8px; padding: 8px 10px; border-radius: 9px; font-size: 12px; font-weight: 600; line-height: 1.35; }
+    .lic-msg.ok  { background: rgba(27,179,152,0.16); border: 1px solid var(--teal); color: #7ef2d9; }
+    .lic-msg.err { background: rgba(214,69,65,0.16); border: 1px solid var(--red); color: #ffaaa5; }
+    .lic-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+    .lic-reset { background: transparent; color: var(--muted); font-size: 11px; text-decoration: underline; padding: 2px 4px; }
+    .seg button.seg-locked { opacity: 0.55; border-style: dashed; }
+    .cmd-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(122, 69, 184, 0.25); border: 1px solid rgba(186, 138, 245, 0.5); color: #dfc2ff; }
+    .mission-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 7px 10px; border-radius: 10px; background: rgba(18, 110, 150, 0.16); border: 1px solid rgba(45, 180, 204, 0.4); font-size: 12px; }
+    .mission-bar.done { background: rgba(27, 179, 152, 0.18); border-color: var(--teal); }
+
+    @media (max-width: 720px) {
+      .ext-grid { grid-template-columns: 1fr; gap: 8px; }
+      .lic-input { font-size: 16px; min-height: 44px; }
+      .ext-toggle input { width: 20px; height: 20px; }
+      .wrap { padding: 8px 8px calc(18px + env(safe-area-inset-bottom)); }
+      .lobby { margin: 8px auto; padding: 16px 14px; border-radius: 16px; }
+      .lobby h2 { font-size: 21px; }
+      select { font-size: 16px; padding: 11px 12px; }
+      .seg button { min-width: 92px; padding: 10px 6px; font-size: 12.5px; min-height: 46px; }
+      .topbar { padding: 8px 10px; gap: 6px; margin-bottom: 8px; border-radius: 12px; }
+      .brand { gap: 5px; flex-wrap: wrap; }
+      .brand h1 { font-size: 15px; }
+      .pill { padding: 3px 7px; font-size: 11px; gap: 4px; }
+      .btn { min-height: 40px; }
+      .btn-sm { padding: 7px 10px; font-size: 12px; min-height: 38px; }
+      .opponents { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; margin-bottom: 8px; }
+      .opp-card { padding: 7px 9px; border-radius: 11px; }
+      .opp-head { font-size: 12px; }
+      .opp-meta { font-size: 11px; gap: 4px; margin-top: 4px; }
+      .speech { font-size: 11px; padding: 4px 6px; margin-top: 4px; }
+      .table-grid { gap: 8px; margin-bottom: 8px; }
+      .center-board { padding: 8px; gap: 8px; border-radius: 14px; }
+      .planet-banner { padding: 7px 9px; gap: 4px; border-radius: 10px; }
+      .planet-banner .pname { font-size: 13px; }
+      .planet-banner .prule { font-size: 11.5px; line-height: 1.3; }
+      .piles-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px; }
+      .pile-slot { padding: 6px 4px; gap: 5px; min-height: 170px; border-radius: 11px; }
+      .pile-title { font-size: 10px; letter-spacing: 0.2px; }
+      .pile-actions { flex-direction: column; gap: 4px; }
+      .pile-actions .btn-sm { width: 100%; padding: 7px 4px; font-size: 11px; min-height: 38px; line-height: 1.15; }
+      .ann-track { grid-template-columns: repeat(2, 1fr); gap: 2px; }
+      .ann-chip { font-size: 8.5px; padding: 2px 2px; }
+      #sealed-info { font-size: 10px !important; line-height: 1.2; min-height: 14px !important; }
+      .planet-thumb { width: 38px; height: 38px; border-radius: 8px; }
+      .piles-row .gcard, .piles-row .gcard-back, .piles-row .gcard-empty {
+        width: 100%; max-width: 114px; min-height: 150px; padding: 4px; border-radius: 10px; border-width: 2px;
+      }
+      .piles-row .gcard-head { font-size: 8.5px; padding: 3px 3px; }
+      .piles-row .gcard-head-ico { display: none; }
+      .piles-row .gcard-meta-row { display: none; }
+      .piles-row .gcard-art { height: 84px; border-radius: 6px; }
+      .piles-row .gcard-foot { font-size: 8.5px; padding: 3px 2px; }
+      .piles-row .gcard-back { padding: 5px 4px; }
+      .piles-row .gcard-back-lbl { font-size: 9px; }
+      .log-panel { padding: 8px 10px; border-radius: 12px; max-height: none; }
+      .log-header { margin-bottom: 0; cursor: pointer; }
+      .log-toggle-btn {
+        display: inline-flex; align-items: center; gap: 4px;
+        font-size: 11px; font-weight: 700; color: var(--cyan); background: transparent; padding: 2px 6px;
+      }
+      .log-panel.collapsed .log-list { max-height: 32px; overflow: hidden; margin-top: 4px; }
+      .log-panel.collapsed .log-item:nth-child(n+2) { display: none; }
+      .log-panel:not(.collapsed) .log-list { max-height: 165px; margin-top: 6px; }
+      .player-dock { padding: 10px; gap: 8px; border-radius: 14px; }
+      .action-bar {
+        padding: 8px 9px; gap: 8px; flex-direction: column; align-items: stretch;
+        position: sticky; bottom: 0; z-index: 20;
+        background: rgba(15, 26, 56, 0.97); backdrop-filter: blur(8px);
+        box-shadow: 0 -6px 20px rgba(0,0,0,0.45);
+      }
+      .phase-msg { font-size: 12.5px; width: 100%; }
+      #dock-buttons { width: 100%; }
+      #dock-buttons .btn-sm { flex: 1 1 auto; min-height: 42px; font-size: 12.5px; padding: 8px 10px; }
+      .hand-row {
+        flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x proximity; gap: 8px; min-height: 170px; padding: 6px 2px 8px;
+      }
+      .hand-row .gcard.sm {
+        flex: 0 0 116px; width: 116px; min-height: 164px; padding: 5px; scroll-snap-align: start; touch-action: manipulation;
+      }
+      .hand-row .gcard.sm .gcard-head { font-size: 9px; }
+      .hand-row .gcard.sm .gcard-head-ico { display: none; }
+      .hand-row .gcard.sm .gcard-art { height: 84px; }
+      .modal-cards .gcard { width: 138px; min-height: 194px; }
+      .modal-cards .gcard .gcard-art { height: 96px; }
+      .modal-bg { align-items: flex-end; padding: 0; }
+      .modal {
+        max-width: 100%; max-height: 88dvh; border-radius: 20px 20px 0 0;
+        border-left: none; border-right: none; border-bottom: none;
+        padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+      }
+      .modal h3 { font-size: 17px; }
+      .modal p { font-size: 13px; margin-bottom: 10px; }
+      .modal-cards { gap: 8px; margin: 10px 0; }
+      .modal .btn { min-height: 44px; font-size: 13.5px; }
+      .ann-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .ann-grid .btn-sm { min-height: 44px; font-size: 13px; }
+      .score-table { font-size: 11.5px; min-width: 420px; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOBBY -->
+  <div id="lobby" class="lobby">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+      <span class="pill pill-gold">ASTROBLUFF v0.7</span>
+      <span class="pill pill-cyan">Playable Demo</span>
+    </div>
+    <h2>Play Solo vs AI Opponents</h2>
+    <p>Complete v0.7 rules built in: all 58 cards, all 9 variable Planet cards, Open &amp; Sealed Airlock (+2 Blind Bet / "Inspect!" +2/−2), Complete Colony (+2), the 4 tactical Duos (+3 pts), and Final Orbit (+2).</p>
+
+    <div class="opt-group">
+      <span class="opt-label">Player Count</span>
+      <div class="seg" id="opt-np">
+        <button onclick="setOpt('np', 2)" data-v="2" class="active">2 Players<br><small style="font-weight:500;opacity:.8">Threshold 11 · Target 46</small></button>
+        <button onclick="setOpt('np', 3)" data-v="3">3 Players<br><small style="font-weight:500;opacity:.8">Threshold 10 · Target 38</small></button>
+        <button onclick="setOpt('np', 4)" data-v="4">4 Players<br><small style="font-weight:500;opacity:.8">Threshold 9 · Target 32</small></button>
+        <button id="btn-np-5" onclick="selectConvoiNp(5)" data-v="5" class="seg-locked">🔒 5 Players<br><small style="font-weight:500;opacity:.8">Grand Convoy Exp.</small></button>
+        <button id="btn-np-6" onclick="selectConvoiNp(6)" data-v="6" class="seg-locked">🔒 6 Players<br><small style="font-weight:500;opacity:.8">Grand Convoy Exp.</small></button>
+      </div>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Round 1 Planet</span>
+      <select id="opt-planet"></select>
+    </div>
+
+    <div id="opt-commander-wrap" class="opt-group hidden">
+      <span class="opt-label">❖ Your Commander (Expansion 3)</span>
+      <select id="opt-commander"></select>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">AI Turn Speed</span>
+      <div class="seg" id="opt-speed">
+        <button onclick="setOpt('speed', 650)" data-v="650" class="active">Normal (readable)</button>
+        <button onclick="setOpt('speed', 260)" data-v="260">Fast</button>
+      </div>
+    </div>
+
+    <!-- MODULAR EXPANSIONS -->
+    <div id="extensions-section" class="ext-panel">
+      <div class="ext-header">
+        <h3>Modular Expansions</h3>
+        <span id="lic-count" class="pill" style="font-size:11px;padding:3px 9px;">0 / 4 unlocked</span>
+      </div>
+      <div id="ext-grid" class="ext-grid"></div>
+      <div class="lic-bar">
+        <input id="lic-key-input" type="text" class="lic-input" placeholder="License Key: ASTRO-SEC1-XXXX-XXXX" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter') handleUnlockInput()">
+        <button id="lic-unlock-btn" onclick="handleUnlockInput()" class="btn btn-primary btn-sm">Unlock</button>
+      </div>
+      <div id="lic-msg" class="lic-msg hidden"></div>
+      <div class="lic-foot">
+        <span>Unlocked expansions are saved locally (or auto-unlocked via QR link <code>?unlock=KEY</code>).</span>
+        <button type="button" id="lic-reset-btn" onclick="resetLicenses()" class="lic-reset hidden">Re-lock licenses</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button onclick="startGame()" class="btn btn-primary" style="flex:2;min-width:200px;padding:13px;font-size:15px;">
+        Start Game
+      </button>
+      <button onclick="openRulesDetailed('tour')" class="btn" style="flex:1;min-width:160px;padding:13px;font-size:14px;">
+        Full Rules
+      </button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game" class="hidden">
+    <div class="topbar">
+      <div class="brand">
+        <h1>ASTROBLUFF</h1>
+        <span id="hud-round" class="pill pill-gold">Round 1</span>
+        <span id="hud-target" class="pill">Target: 46 pts</span>
+        <span id="hud-seuil" class="pill pill-teal">Guaranteed Threshold: 11 pts</span>
+        <span id="hud-exts" class="pill pill-cyan hidden"></span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="openRulesDetailed('tour')" class="btn btn-sm btn-cyan">Full Rules</button>
+        <button onclick="backToLobby()" class="btn btn-sm">New Game</button>
+      </div>
+    </div>
+
+    <div id="orbit-alert" class="orbit-banner hidden"></div>
+
+    <!-- Opponents -->
+    <div id="opponents" class="opponents"></div>
+
+    <!-- Center Tabletop + Log -->
+    <div class="table-grid">
+      <div class="center-board">
+        <!-- Active Planet -->
+        <div class="planet-banner">
+          <div class="planet-left">
+            <img id="ui-planet-img" class="planet-thumb" src="" alt="" onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src=artUrlAlt(this.dataset.file);}else{this.style.display='none';}">
+            <div>
+              <div>
+                <span class="pill pill-cyan" style="margin-right:6px;">PLANET</span>
+                <span id="ui-planet-name" class="pname">AURORA IV</span>
+                <span id="ui-planet-biome" style="font-size:12px;color:var(--muted);margin-left:6px;">Temperate World</span>
+              </div>
+              <div id="ui-planet-rule" class="prule" style="margin-top:2px;">Standard rules with no modifier.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Center Piles -->
+        <div class="piles-row">
+          <!-- Open Airlock -->
+          <div class="pile-slot open-slot">
+            <div class="pile-title" style="color:#4ce6c5;">Open Airlock <span id="cnt-open" style="opacity:.75">(1)</span></div>
+            <div id="slot-open"></div>
+            <div class="pile-actions">
+              <button id="btn-take-open" onclick="humanTakeOpen()" class="btn btn-teal btn-sm" style="width:100%;">Claim (face-up)</button>
+            </div>
+          </div>
+
+          <!-- Deck -->
+          <div class="pile-slot deck-slot">
+            <div class="pile-title" style="color:var(--cyan);">Deck <span id="cnt-deck" style="opacity:.75">(57)</span></div>
+            <div id="slot-deck"></div>
+            <div class="pile-actions">
+              <button id="btn-scan" onclick="humanScan()" class="btn btn-cyan btn-sm" style="width:100%;">Scan 2 Cards</button>
+            </div>
+          </div>
+
+          <!-- Sealed Airlock -->
+          <div class="pile-slot sealed-slot">
+            <div class="pile-title" style="color:var(--gold);">Sealed Airlock <span id="cnt-sealed" style="opacity:.75">(0)</span></div>
+            <div id="slot-sealed"></div>
+            <div id="sealed-info" style="font-size:11.5px;color:var(--muted);min-height:18px;">Empty</div>
+            <div class="ann-track" id="ann-track"></div>
+            <div class="pile-actions">
+              <button id="btn-contest" onclick="humanContest()" class="btn btn-red btn-sm" style="flex:1;">Inspect!</button>
+              <button id="btn-take-sealed" onclick="humanTakeSealed()" class="btn btn-primary btn-sm" style="flex:1;">Blind Bet (+2)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log -->
+      <aside id="log-panel" class="log-panel collapsed">
+        <div class="log-header" onclick="toggleMobileLog()">
+          <h3>Mission Log</h3>
+          <button type="button" id="log-toggle-btn" class="log-toggle-btn">Show all ▾</button>
+        </div>
+        <div id="log-list" class="log-list"></div>
+      </aside>
+    </div>
+
+    <!-- Human Player Dock -->
+    <div id="player-dock" class="player-dock">
+      <div class="action-bar">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <span id="phase-msg" class="phase-msg">Your turn: choose an action</span>
+          <span id="you-cumul" class="pill">Total: 0</span>
+          <span id="you-guar" class="pill pill-teal">Guaranteed: 0</span>
+          <span id="you-bluff" class="pill pill-gold">Bluff: 0</span>
+          <span id="you-colony" class="pill hidden" style="border-color:var(--gold);color:var(--gold);">★ Colony +2</span>
+          <span id="you-cmd" class="cmd-pill hidden"></span>
+        </div>
+        <div id="dock-buttons" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+
+      <div id="you-mission" class="mission-bar hidden"></div>
+
+      <div class="duos-bar">
+        <strong>Your Played Duos:</strong>
+        <div id="you-duos" style="display:flex;flex-wrap:wrap;gap:6px;">None</div>
+      </div>
+
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between;">
+          <span><strong>Your Secret Hand</strong> (<span id="you-hand-cnt">0</span> cards)</span>
+          <span id="hand-hint"></span>
+        </div>
+        <div id="you-hand" class="hand-row"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL CONTAINER -->
+<div id="modal-bg" class="modal-bg hidden">
+  <div id="modal" class="modal"></div>
+</div>
+
+<script>
+// ============================================================================
+// GAME DATA & MODULAR EXPANSIONS REGISTRY (ENGLISH EDITION)
+// ============================================================================
+const FAM = {
+  Colonist:    { col: '#1a4d8c', tint: '#dfe9f5', short: '0·1·3·6…', duo: false },
+  Habitat:     { col: '#0d7a69', tint: '#d7ede8', short: '2 pts from 3+', duo: false },
+  Ore:         { col: '#a86e0c', tint: '#f5e8cc', short: '+1 · Colony', duo: false },
+  Terraformer: { col: '#683091', tint: '#ebe0f5', short: '+1 · +4 maj.', duo: false },
+  Malfunction: { col: '#b02722', tint: '#f7ddda', short: '−2 in hand', duo: false },
+  Thruster:    { col: '#c95414', tint: '#fae2d2', short: 'Extra turn', duo: true },
+  Probe:       { col: '#126e96', tint: '#d7ecf5', short: 'Top 3 → 1', duo: true },
+  Grapple:     { col: '#3a4756', tint: '#dfe4ea', short: 'Search airlock', duo: true },
+  Boarding:    { col: '#8f1d5e', tint: '#f3dae9', short: 'Steal 1 card', duo: true },
+  Decoy:       { col: '#c47910', tint: '#fbf0d9', short: 'Inspect Trap +3', duo: false, ext: 'contrebande' },
+  Smuggler:    { col: '#0f5c7a', tint: '#d6ecf2', short: 'Swap Sealed top', duo: true, ext: 'contrebande' },
+};
+const DUOS = ['Thruster', 'Probe', 'Grapple', 'Boarding', 'Smuggler'];
+const COLONY_FAMS = ['Colonist', 'Habitat', 'Ore', 'Terraformer'];
+const ANNOUNCE_LABS = ['Colonist', 'Habitat', 'Ore', 'Terraformer', 'Duo', 'Malfunction'];
+
+const FLAVOR = {
+  Colonist: ['Shuttle Pilot','Orbital Botanist','Hull Engineer','Ship Medic','Field Geologist','Astrophysicist','Airlock Tech','Commander','Polar Scout','Ship Biologist','Radio Officer'],
+  Habitat: ['Hydroponic Dome','Boreal Dome','Crater Station','Coral Biosphere','Observatory','Geothermal Base','Hanging Garden','Orbital Dome','North Outpost','Solar Cupola'],
+  Ore: ['Solar Quartz','Stellar Amber','Orbital Pyrite','Raw Topaz','Native Copper','Crystalline Ochre','Golden Beryl','Amber Silica','Pure Titanium','Astral Cobalt','Pure Nickel','Raw Iridium'],
+  Terraformer: ['Ozone Generator','Ocean Seeder','Orbital Mirror','Cloud Condenser','Nitrogen Fixer','Thermal Balancer','Green Catalyst','Magnetic Shield'],
+  Malfunction: ['Oxygen Leak','Micrometeorites','Short Circuit','Hull Breach','Reactor Failure','Depressurization','Cell Overheat','Blind Sensor','Airlock Surge','Engine Frost','Radar Jam'],
+  Thruster: ['Ion Booster','Afterburner','Plasma Thruster','Grav-Pulse','Nitro Injector','Vector Nozzle'],
+  Probe: ['Orbital Probe','Deep Radar','Spectrometer','Scout Beacon','Mapper Drone','Relay Scope','Spectral Probe','Lidar Relay'],
+  Grapple: ['Mag-Claw','Salvage Winch','Articulated Arm','Cargo Harpoon','Heavy Grapple','Orbital Snare','Tractor Cable'],
+  Boarding: ['Corsair Shuttle','Pirate Pod','Interceptor','Breach Lock','Swift Frigate'],
+  Decoy: ['Phantom Beacon','Dummy Container','Decoy Jammer','False Signal'],
+  Smuggler: ['Stealth Freighter','Hidden Hold','Orbital Runner','Black Shuttle'],
+};
+
+const DECK_DEF = [
+  ['Colonist',8],['Habitat',7],['Ore',9],['Terraformer',6],['Malfunction',8],
+  ['Thruster',4],['Probe',6],['Grapple',6],['Boarding',4]
+];
+const CONVOI_EXTRA_CARDS = [
+  ['Colonist',3],['Habitat',3],['Ore',3],['Terraformer',2],['Malfunction',3],
+  ['Thruster',2],['Probe',2],['Grapple',1],['Boarding',1]
+];
+
+const PLANETS = [
+  { id: 'aurora',   name: 'AURORA IV',      biome: 'Temperate World',   rule: 'Standard rules with no modifier.' },
+  { id: 'thalassa', name: 'THALASSA',       biome: 'Ocean World',       rule: 'Habitats score starting at 2 modules (2:4, 3:6, 4:8…).' },
+  { id: 'kepler',   name: 'KEPLER-GOLD',    biome: 'Rich Belt',         rule: 'With 3+ Ore in hand, each Ore is worth 2 points.' },
+  { id: 'redash',   name: 'RED ASH',        biome: 'Toxic Atmosphere',  rule: 'Strict Terraformer majority awards +6 points.' },
+  { id: 'veil',     name: 'VEIL NEBULA',    biome: 'Scrambled Sector',  rule: 'Blind Bet bonus on the Sealed Airlock = +3 Bluff.' },
+  { id: 'orion',    name: "ORION'S WRECK",  biome: 'Orbital Graveyard', rule: 'Any 2 different Duos = 2 pts (no effect). Matching pairs: 3 pts + effect.' },
+  { id: 'rift',     name: 'SOLAR RIFT',     biome: 'Magnetic Storm',    rule: '3+ Malfunctions in hand flip and score +3 pts each (instead of −2)!' },
+  { id: 'ark',      name: 'NEW ARK',        biome: 'Promised Land',     rule: 'Complete Colony bonus = +4 points.' },
+  { id: 'hyperion', name: 'HYPERION',       biome: 'Orbital Vortex',    rule: 'At reveal, everyone passes 1 card to the left; threshold −1.' },
+];
+
+const PLANETS_EXT1 = [
+  { id: 'eclipse',  ext: 'secteurs', name: 'TOTAL ECLIPSE',  biome: 'Dark System ★',      rule: 'Scan cannot place on Open Airlock (all go to Sealed). Blind Bet = +3 Bluff.' },
+  { id: 'marche',   ext: 'secteurs', name: 'BLACK MARKET',   biome: 'Freeport Station ★', rule: 'All Duos score +4 pts, but each Malfunction scores −3 pts.' },
+  { id: 'gravite',  ext: 'secteurs', name: 'ZERO GRAVITY',   biome: 'Free Orbit ★',       rule: 'Each Colonist scores a flat 2 points (instead of progressive scale).' },
+  { id: 'miroir',   ext: 'secteurs', name: 'MIRROR PLANET',  biome: 'Quantum Field ★',    rule: 'All Bluff column gains and penalties are DOUBLED (×2) this round!' },
+  { id: 'fantome',  ext: 'secteurs', name: 'GHOST STATION',  biome: 'Derelict Zone ★',    rule: 'No Terraformer majority; with 2+ Terraformers in hand, each scores 3 pts!' },
+  { id: 'cristal',  ext: 'secteurs', name: 'CRYSTAL BELT',   biome: 'Dense Ring ★',       rule: 'Complete Colony bonus = +5 pts, but landing threshold increases by +1.' },
+];
+
+const MISSIONS_EXT1 = [
+  { id: 'm_colon', name: 'Pioneer',     desc: 'Hold ≥ 2 Colonists in hand',           pts: 3, check: p => p.hand.filter(c => c.fam === 'Colonist').length >= 2 },
+  { id: 'm_hab',   name: 'Architect',   desc: 'Hold ≥ 2 Habitats in hand',            pts: 3, check: p => p.hand.filter(c => c.fam === 'Habitat').length >= 2 },
+  { id: 'm_min',   name: 'Prospector',  desc: 'Hold ≥ 2 Ores in hand',                pts: 3, check: p => p.hand.filter(c => c.fam === 'Ore').length >= 2 },
+  { id: 'm_duo',   name: 'Tactician',   desc: 'Play ≥ 1 Duo pair this round',         pts: 3, check: p => p.duos.length >= 1 },
+  { id: 'm_bluff', name: 'Mastermind',  desc: 'End the round with ≥ +4 Bluff',        pts: 3, check: p => p.bluff >= 4 },
+  { id: 'm_clean', name: 'Clean Cargo', desc: '0 Malfunctions & ≥ 4 cards in hand',   pts: 3, check: p => !p.hand.some(c => c.fam === 'Malfunction') && p.hand.length >= 4 },
+];
+
+const COMMANDERS_EXT3 = [
+  { id: 'nova',  name: 'Cmdr Nova',    title: 'Trapper',   power: 'Your "Trap!" bonuses score +3 Bluff instead of +2.' },
+  { id: 'kael',  name: 'Admiral Kael', title: 'Inspector', power: 'Failed "Inspect!" calls only cost −1 Bluff instead of −2.' },
+  { id: 'lyra',  name: 'Eng. Lyra',    title: 'Builder',   power: 'Habitats score from 2+ modules even off Thalassa.' },
+  { id: 'vex',   name: 'Corsair Vex',  title: 'Raider',    power: 'All your Duo pairs score +1 extra pt (+4 pts, +5 Black Market).' },
+  { id: 'soren', name: 'Miner Soren',  title: 'Extractor', power: 'With 2+ Ores in hand, gain a flat +2 pt bonus (stacks with Kepler-Gold).' },
+  { id: 'aria',  name: 'Gov. Aria',    title: 'Founder',   power: 'Complete Colony triggers with just 3 of 4 families (instead of 4).' },
+];
+
+const EXPANSIONS = [
+  {
+    id: 'secteurs', code: 'SEC1', symbol: '★', color: '#126e96', price: '$7',
+    name: 'Unknown Sectors',
+    short: '6 new twist Planets + 6 Secret Missions (+3 pts each round).',
+    details: [
+      '<strong>6 New Planets:</strong> Total Eclipse, Black Market, Zero Gravity, Mirror Planet (Bluff ×2), Ghost Station, and Crystal Belt.',
+      '<strong>Secret Missions:</strong> each player receives 1 hidden objective every round (+3 pts at reveal if achieved).'
+    ]
+  },
+  {
+    id: 'contrebande', code: 'CONT', symbol: '⚡', color: '#b53864', price: '$8',
+    name: 'Smuggling & Sabotage',
+    short: '+8 cards: 4 Decoys (Inspect trap +3/−2 Bluff) and 4 Smugglers (Sealed swap Duo).',
+    details: [
+      '<strong>Decoy (×4, 0 pts):</strong> if an opponent calls "Inspect!" on it, the Decoy triggers regardless of claim: Inspector −2 Bluff, you gain <strong>+3 Bluff</strong>!',
+      '<strong>Smuggler (×4, Duo +3 pts):</strong> secretly swap 1 card from your hand with the top of the Sealed Airlock (no bet or trap), or draw 1 if empty.'
+    ]
+  },
+  {
+    id: 'commandants', code: 'CMDT', symbol: '❖', color: '#7a45b8', price: '$8',
+    name: 'Commanders',
+    short: '6 asymmetric characters giving each player 1 permanent passive power.',
+    details: [
+      'Pick or draft from <strong>Nova, Kael, Lyra, Vex, Soren, and Aria</strong>.',
+      'Each AI opponent receives a distinct Commander and adapts its strategy.'
+    ]
+  },
+  {
+    id: 'convoi', code: 'CONV', symbol: '✦', color: '#d98a1c', price: '$9',
+    name: 'Grand Convoy (5–6 Players)',
+    short: 'Unlocks 5 & 6-player games + 20 reinforcement cards + 2 extra AI pilots.',
+    details: [
+      '<strong>5 Players</strong> (Threshold 8 · Target 28) &amp; <strong>6 Players</strong> (Threshold 8 · Target 26).',
+      '<strong>Reinforced Deck (+20 cards)</strong> automatically added at 5–6 players.'
+    ]
+  },
+];
+
+const ICONS = {
+  Colonist: c => `<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="14" r="8" fill="#fff" stroke="${c}" stroke-width="2.4"/><ellipse cx="20" cy="14" rx="5.5" ry="4" fill="#0f2347"/><path d="M11 35 L12 24 C12 21 28 21 28 24 L29 35 Z" fill="${c}" opacity="0.28" stroke="${c}" stroke-width="2.2"/><circle cx="20" cy="28" r="2.2" fill="#e5b842"/></svg>`,
+  Habitat: c => `<svg viewBox="0 0 40 40" width="32" height="32"><path d="M6 28 C6 12 34 12 34 28 Z" fill="${c}" opacity="0.22" stroke="${c}" stroke-width="2.4"/><circle cx="15" cy="23" r="3.5" fill="#2b8a57"/><circle cx="22" cy="21" r="4.2" fill="#1e7348"/><rect x="5" y="27" width="30" height="3.5" rx="1.5" fill="${c}"/><line x1="11" y1="30" x2="8" y2="35" stroke="${c}" stroke-width="2.4"/><line x1="29" y1="30" x2="32" y2="35" stroke="${c}" stroke-width="2.4"/></svg>`,
+  Ore: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="20,5 12,18 14,33 26,33 28,18" fill="#e5ad2d" stroke="#7a4c06" stroke-width="2"/><polygon points="20,5 12,18 14,33 20,29" fill="#f7d77e"/><polygon points="10,16 6,24 9,33 14,33" fill="#d68a24" stroke="#7a4c06" stroke-width="1.6"/><polygon points="30,17 34,25 31,33 26,33" fill="#c9781f" stroke="#7a4c06" stroke-width="1.6"/></svg>`,
+  Terraformer: c => `<svg viewBox="0 0 40 40" width="32" height="32"><ellipse cx="20" cy="20" rx="16" ry="5" transform="rotate(-20 20 20)" fill="none" stroke="${c}" stroke-width="2.2" opacity="0.55"/><circle cx="20" cy="20" r="10.5" fill="${c}" opacity="0.35" stroke="${c}" stroke-width="2.2"/><path d="M12 18 Q18 12 24 17 Q21 23 13 21 Z" fill="#2c915b"/><path d="M18 26 Q23 23 27 25 Q25 29 19 28 Z" fill="#2c915b"/></svg>`,
+  Malfunction: c => `<svg viewBox="0 0 40 40" width="32" height="32"><rect x="6" y="9" width="28" height="22" rx="3" fill="${c}" opacity="0.18" stroke="${c}" stroke-width="2.4"/><polyline points="22,10 17,18 23,23 18,30" fill="none" stroke="${c}" stroke-width="2.4"/><line x1="17" y1="18" x2="9" y2="20" stroke="${c}" stroke-width="2"/><circle cx="32" cy="11" r="2.2" fill="#e5b842"/></svg>`,
+  Thruster: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="14,19 26,19 20,36" fill="#f5a623"/><polygon points="17,19 23,19 20,30" fill="#fff0a6"/><polygon points="15,7 25,7 29,20 11,20" fill="${c}" opacity="0.4" stroke="${c}" stroke-width="2.2"/><rect x="13" y="5" width="14" height="4" rx="1.5" fill="${c}"/></svg>`,
+  Probe: c => `<svg viewBox="0 0 40 40" width="32" height="32"><rect x="5" y="21" width="9" height="7" fill="#245a9e" stroke="${c}" stroke-width="1.5"/><rect x="26" y="21" width="9" height="7" fill="#245a9e" stroke="${c}" stroke-width="1.5"/><rect x="16" y="18" width="8" height="14" rx="2" fill="${c}" opacity="0.45" stroke="${c}" stroke-width="2"/><path d="M11 16 C11 7 27 7 27 16 Z" transform="rotate(-18 19 14)" fill="${c}" opacity="0.25" stroke="${c}" stroke-width="2"/><path d="M26 8 A7 7 0 0 1 33 14" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`,
+  Grapple: c => `<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="7" r="3" fill="none" stroke="${c}" stroke-width="2.2"/><line x1="20" y1="10" x2="20" y2="20" stroke="${c}" stroke-width="3"/><rect x="14" y="18" width="12" height="5" rx="2" fill="${c}"/><polyline points="16,23 9,29 14,35" fill="none" stroke="${c}" stroke-width="2.6"/><polyline points="24,23 31,29 26,35" fill="none" stroke="${c}" stroke-width="2.6"/></svg>`,
+  Boarding: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="20,4 31,18 24,16 22,20 18,20 16,16 9,18" fill="${c}" opacity="0.45" stroke="${c}" stroke-width="2"/><polygon points="17,21 23,21 27,28 13,28" fill="${c}" opacity="0.22"/><rect x="13" y="28" width="14" height="8" rx="2" fill="${c}" opacity="0.28" stroke="${c}" stroke-width="2"/><circle cx="20" cy="32" r="1.8" fill="#e5b842"/></svg>`,
+  Decoy: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="20,5 34,32 6,32" fill="${c}" opacity="0.24" stroke="${c}" stroke-width="2.4"/><line x1="20" y1="14" x2="20" y2="23" stroke="${c}" stroke-width="2.8" stroke-linecap="round"/><circle cx="20" cy="27.5" r="2" fill="${c}"/><path d="M9 12 A14 14 0 0 1 31 12" fill="none" stroke="#e5b842" stroke-width="1.8" stroke-dasharray="3 2"/></svg>`,
+  Smuggler: c => `<svg viewBox="0 0 40 40" width="32" height="32"><rect x="6" y="12" width="28" height="16" rx="4" fill="${c}" opacity="0.25" stroke="${c}" stroke-width="2.2"/><path d="M12 16 L28 16 L24 12" fill="none" stroke="#e5b842" stroke-width="2.2" stroke-linecap="round"/><path d="M28 24 L12 24 L16 28" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+};
+
+// ============================================================================
+// LICENSE ENGINE (SHARED KEYS WITH FR & generer_cles.py)
+// ============================================================================
+const LICENSE_STORAGE_KEY = 'astrobluff_licenses_v1';
+const LICENSE_API_URL = '';
+const KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const LICENSE_SALT = 'AB-LIC-2026-V1#ASTROBLUFF';
+
+function fnv1a32(str, seed = 0x811c9dc5) {
+  let h = seed >>> 0;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+function computeKeySig(pack, id) {
+  const h1 = fnv1a32(`${LICENSE_SALT}|${pack}|${id}`, 0x811c9dc5);
+  const h2 = fnv1a32(`${id}|${pack}|${LICENSE_SALT}`, (h1 ^ 0x9e3779b9) >>> 0);
+  const combined = (((h1 ^ (h2 >>> 7)) >>> 0) ^ ((h2 << 11) >>> 0)) >>> 0;
+  let sig = '', v = combined >>> 0;
+  for (let i = 0; i < 4; i++) { sig += KEY_ALPHABET[v & 31]; v = ((v >>> 5) ^ ((h2 >>> (i * 4)) & 31)) >>> 0; }
+  return sig;
+}
+function validateLicenseKey(rawKey) {
+  const clean = String(rawKey || '').trim().toUpperCase().replace(/\s+/g, '');
+  const m = clean.match(/^ASTRO-(SEC1|CONT|CMDT|CONV|FULL)-([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4})-([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4})$/);
+  if (!m) return { valid: false, error: 'Invalid format. Expected: ASTRO-PACK-XXXX-XXXX' };
+  const [, pack, id, sig] = m;
+  if (sig !== computeKeySig(pack, id)) return { valid: false, error: 'Invalid or corrupted license signature.' };
+  const packMap = { SEC1: ['secteurs'], CONT: ['contrebande'], CMDT: ['commandants'], CONV: ['convoi'], FULL: ['secteurs','contrebande','commandants','convoi'] };
+  return { valid: true, key: clean, pack, packs: packMap[pack] };
+}
+
+let licenseState = { unlocked: [], enabled: [], keys: {} };
+function loadLicenses() {
+  try {
+    const raw = localStorage.getItem(LICENSE_STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && Array.isArray(p.unlocked)) {
+        licenseState = {
+          unlocked: p.unlocked.filter(id => EXPANSIONS.some(e => e.id === id)),
+          enabled: Array.isArray(p.enabled) ? p.enabled.filter(id => p.unlocked.includes(id)) : [...p.unlocked],
+          keys: p.keys && typeof p.keys === 'object' ? p.keys : {},
+        };
+      }
+    }
+  } catch (e) {}
+}
+function saveLicenses() { try { localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenseState)); } catch (e) {} }
+function isUnlocked(id) { return licenseState.unlocked.includes(id); }
+function isEnabledInLobby(id) { return isUnlocked(id) && licenseState.enabled.includes(id); }
+function extOn(id) { return (G && Array.isArray(G.activeExts)) ? G.activeExts.includes(id) : isEnabledInLobby(id); }
+function showLicMsg(text, ok = true) { const el = document.getElementById('lic-msg'); if (!el) return; el.textContent = text; el.className = `lic-msg ${ok ? 'ok' : 'err'}`; }
+
+async function unlockLicenseKey(rawKey, silent = false) {
+  const res = validateLicenseKey(rawKey);
+  if (!res.valid) { if (!silent) showLicMsg(res.error, false); return res; }
+  if (LICENSE_API_URL) {
+    try {
+      const resp = await fetch(LICENSE_API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: res.key }) });
+      const data = await resp.json();
+      if (!data.valid) { if (!silent) showLicMsg(data.error || 'Key rejected by server.', false); return { valid: false }; }
+    } catch (e) { if (!silent) showLicMsg('License server unreachable.', false); return { valid: false }; }
+  }
+  for (const eid of res.packs) {
+    if (!licenseState.unlocked.includes(eid)) licenseState.unlocked.push(eid);
+    if (!licenseState.enabled.includes(eid)) licenseState.enabled.push(eid);
+    licenseState.keys[eid] = res.key;
+  }
+  saveLicenses(); refreshLobbyExtensions();
+  if (!silent) {
+    const names = res.packs.map(id => EXPANSIONS.find(e => e.id === id).name).join(', ');
+    showLicMsg(res.pack === 'FULL' ? `Season Pass activated! All 4 expansions unlocked: ${names}.` : `Expansion unlocked & enabled: ${names}!`, true);
+  }
+  return { valid: true, packs: res.packs };
+}
+function handleUnlockInput() {
+  const inp = document.getElementById('lic-key-input'); if (!inp) return;
+  const val = inp.value.trim();
+  if (!val) { showLicMsg('Enter a license key (e.g. ASTRO-SEC1-XXXX-XXXX).', false); return; }
+  unlockLicenseKey(val).then(r => { if (r.valid) inp.value = ''; });
+}
+function toggleExtension(id, checked) {
+  if (!isUnlocked(id)) return;
+  if (checked) { if (!licenseState.enabled.includes(id)) licenseState.enabled.push(id); }
+  else { licenseState.enabled = licenseState.enabled.filter(x => x !== id); }
+  saveLicenses(); refreshLobbyExtensions();
+}
+function resetLicenses() {
+  licenseState = { unlocked: [], enabled: [], keys: {} }; saveLicenses(); refreshLobbyExtensions();
+  showLicMsg('All local licenses cleared (locked state restored).', true);
+}
+function openExtensionDetails(extId) {
+  const ex = EXPANSIONS.find(e => e.id === extId); if (!ex) return;
+  const unlocked = isUnlocked(extId);
+  showModal(`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+      <h3 style="margin:0;"><span class="ext-sym" style="background:${ex.color};">${ex.symbol}</span> ${ex.name}</h3>
+      <button onclick="closeModal()" class="btn btn-sm">Close ✕</button>
+    </div>
+    <p><span class="ext-badge ${unlocked ? 'b-ok' : 'b-lock'}">${unlocked ? '✅ Unlocked' : '🔒 Locked'}</span> <span class="pill" style="margin-left:6px;padding:2px 8px;font-size:11px;">Pack ${ex.code} · ${ex.price}</span></p>
+    <div class="rules-box"><h4>Contents</h4><ul>${ex.details.map(d => `<li>${d}</li>`).join('')}</ul></div>
+    <button onclick="closeModal()" class="btn btn-primary" style="width:100%;">Got it</button>
+  `);
+}
+function selectConvoiNp(n) {
+  if (!isEnabledInLobby('convoi')) {
+    showLicMsg(isUnlocked('convoi') ? 'Check "Enable" on Grand Convoy to play 5–6 players.' : '5–6 player mode requires Grand Convoy (key ASTRO-CONV-… or ASTRO-FULL-…).', false);
+    return;
+  }
+  setOpt('np', n);
+}
+function checkUrlUnlock() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('unlock'); if (!raw) return;
+    const names = [];
+    for (const k of raw.split(',').map(x => x.trim()).filter(Boolean)) {
+      const r = validateLicenseKey(k);
+      if (r.valid) {
+        for (const eid of r.packs) {
+          if (!licenseState.unlocked.includes(eid)) licenseState.unlocked.push(eid);
+          if (!licenseState.enabled.includes(eid)) licenseState.enabled.push(eid);
+          licenseState.keys[eid] = r.key;
+          const nm = EXPANSIONS.find(e => e.id === eid).name;
+          if (!names.includes(nm)) names.push(nm);
+        }
+      }
+    }
+    if (names.length) {
+      saveLicenses(); showLicMsg(`Unlocked via magic link: ${names.join(', ')}!`, true);
+      try { params.delete('unlock'); window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash); } catch (e) {}
+    }
+  } catch (e) {}
+}
+
+// ============================================================================
+// GAME STATE
+// ============================================================================
+let opts = { np: 2, planetChoice: 'random', speed: 650, commanderChoice: 'random' };
+let G = null;
+let aiTimer = null;
+
+function getCommander(cmdId) { return COMMANDERS_EXT3.find(c => c.id === cmdId) || null; }
+
+function refreshLobbyExtensions() {
+  const grid = document.getElementById('ext-grid');
+  if (grid) {
+    grid.innerHTML = EXPANSIONS.map(ex => {
+      const unlocked = isUnlocked(ex.id), enabled = isEnabledInLobby(ex.id);
+      return `
+        <div class="ext-card ${unlocked ? (enabled ? 'unlocked enabled' : 'unlocked') : 'locked'}">
+          <div class="ext-top">
+            <div class="ext-title"><span class="ext-sym" style="background:${ex.color};">${ex.symbol}</span>${ex.name}</div>
+            <button type="button" class="ext-info-btn" onclick="openExtensionDetails('${ex.id}')">Details</button>
+          </div>
+          <div class="ext-desc">${ex.short}</div>
+          <div class="ext-foot">
+            ${unlocked
+              ? `<span class="ext-badge b-ok">✅ Unlocked</span><label class="ext-toggle"><input type="checkbox" ${enabled ? 'checked' : ''} onchange="toggleExtension('${ex.id}', this.checked)"> Enable</label>`
+              : `<span class="ext-badge b-lock">🔒 Locked · ${ex.price}</span><span style="font-size:10.5px;color:var(--muted);font-family:monospace;">${ex.code}</span>`}
+          </div>
+        </div>`;
+    }).join('');
+  }
+  const cnt = licenseState.unlocked.length;
+  const cntEl = document.getElementById('lic-count'); if (cntEl) cntEl.textContent = `${cnt} / 4 unlocked`;
+  const rst = document.getElementById('lic-reset-btn'); if (rst) rst.classList.toggle('hidden', cnt === 0);
+
+  const sel = document.getElementById('opt-planet');
+  if (sel) {
+    const prev = sel.value || 'random';
+    const pool = isEnabledInLobby('secteurs') ? [...PLANETS, ...PLANETS_EXT1] : [...PLANETS];
+    sel.innerHTML = `<option value="random">Random (shuffled ${pool.length}-Planet deck)</option>` +
+      `<option value="aurora_first">Aurora IV for Round 1 (learning round), then random</option>` +
+      pool.map(p => `<option value="${p.id}">${p.ext ? '★ ' : ''}Test: ${p.name} — ${p.rule}</option>`).join('');
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  }
+  const cmdWrap = document.getElementById('opt-commander-wrap');
+  const cmdSel = document.getElementById('opt-commander');
+  if (cmdWrap && cmdSel) {
+    const showCmd = isEnabledInLobby('commandants');
+    cmdWrap.classList.toggle('hidden', !showCmd);
+    if (showCmd && !cmdSel.options.length) {
+      cmdSel.innerHTML = `<option value="random">Random (drawn from 6 Commanders)</option>` +
+        COMMANDERS_EXT3.map(c => `<option value="${c.id}">${c.name} (${c.title}) — ${c.power}</option>`).join('');
+    }
+  }
+  const convoiActive = isEnabledInLobby('convoi');
+  const b5 = document.getElementById('btn-np-5'), b6 = document.getElementById('btn-np-6');
+  if (b5 && b6) {
+    b5.classList.toggle('seg-locked', !convoiActive); b6.classList.toggle('seg-locked', !convoiActive);
+    b5.innerHTML = convoiActive ? `✦ 5 Players<br><small style="font-weight:500;opacity:.8">Threshold 8 · Target 28</small>` : `🔒 5 Players<br><small style="font-weight:500;opacity:.8">Grand Convoy Exp.</small>`;
+    b6.innerHTML = convoiActive ? `✦ 6 Players<br><small style="font-weight:500;opacity:.8">Threshold 8 · Target 26</small>` : `🔒 6 Players<br><small style="font-weight:500;opacity:.8">Grand Convoy Exp.</small>`;
+    if (!convoiActive && opts.np >= 5) setOpt('np', 4);
+  }
+}
+
+function initLobby() { loadLicenses(); checkUrlUnlock(); refreshLobbyExtensions(); }
+function setOpt(key, val) { opts[key] = val; document.querySelectorAll(`#opt-${key} button`).forEach(b => b.classList.toggle('active', String(b.dataset.v) === String(val))); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function labOf(fam) { return DUOS.includes(fam) ? 'Duo' : fam; }
+function getPrimePari(pid) { return (pid === 'veil' || pid === 'eclipse') ? 3 : 2; }
+function addBluff(p, delta) { const m = (G && G.planet && G.planet.id === 'miroir') ? 2 : 1; const ap = delta * m; p.bluff += ap; return ap; }
+
+function makeDeck() {
+  const d = []; let uid = 1;
+  const counts = {};
+  for (const [fam, cnt] of DECK_DEF) counts[fam] = cnt;
+  if (extOn('convoi') && G && G.np >= 5) for (const [fam, ex] of CONVOI_EXTRA_CARDS) counts[fam] = (counts[fam] || 0) + ex;
+  if (extOn('contrebande')) { counts.Decoy = 4; counts.Smuggler = 4; }
+  for (const [fam, cnt] of Object.entries(counts)) {
+    for (let i = 0; i < cnt; i++) d.push({ id: uid++, fam, flavor: FLAVOR[fam][i % FLAVOR[fam].length], num: `${i+1}/${cnt}` });
+  }
+  return shuffle(d);
+}
+
+function duoPoints(fam, planetId, cmdId = null) {
+  let pts = planetId === 'marche' ? 4 : 3;
+  if (cmdId === 'vex') pts += 1;
+  return pts;
+}
+
+function hasColony(hand, cmdId = null) {
+  const s = new Set(hand.map(c => c.fam));
+  return COLONY_FAMS.filter(f => s.has(f)).length >= (cmdId === 'aria' ? 3 : 4);
+}
+
+function handBaseScore(hand, planetId, cmdId = null) {
+  const c = {};
+  for (const x of hand) c[x.fam] = (c[x.fam] || 0) + 1;
+  const nCol = c.Colonist || 0, nHab = c.Habitat || 0, nOre = c.Ore || 0, nTer = c.Terraformer || 0, nMal = c.Malfunction || 0;
+  const habMin = (planetId === 'thalassa' || cmdId === 'lyra') ? 2 : 3;
+  const pCol = planetId === 'gravite' ? (nCol * 2) : (nCol * (nCol - 1) / 2);
+  const pHab = nHab >= habMin ? nHab * 2 : 0;
+  const pOreBase = (planetId === 'kepler' && nOre >= 3) ? nOre * 2 : nOre;
+  const pOre = pOreBase + (cmdId === 'soren' && nOre >= 2 ? 2 : 0);
+  const pTerBase = (planetId === 'fantome' && nTer >= 2) ? (nTer * 3) : nTer;
+  const pMal = (planetId === 'rift' && nMal >= 3) ? (nMal * 3) : (planetId === 'marche' ? (nMal * -3) : (nMal * -2));
+  const colBase = planetId === 'cristal' ? 5 : (planetId === 'ark' ? 4 : 2);
+  const pColony = hasColony(hand, cmdId) ? colBase : 0;
+  return { total: pCol + pHab + pOre + pTerBase + pMal + pColony, pCol, pHab, pOre, pTerBase, pMal, pColony };
+}
+
+function getThreshold(np, planetId) {
+  const base = { 2: 11, 3: 10, 4: 9, 5: 8, 6: 8 }[np] || 9;
+  if (planetId === 'hyperion') return base - 1;
+  if (planetId === 'cristal') return base + 1;
+  return base;
+}
+function getTarget(np) { return { 2: 46, 3: 38, 4: 32, 5: 28, 6: 26 }[np] || 32; }
+function playerGuaranteed(p) { return handBaseScore(p.hand, G.planet.id, p.commander).total + p.duos.reduce((a, b) => a + b.pts, 0) + p.bluff; }
+
+function startGame() {
+  if (aiTimer) clearTimeout(aiTimer);
+  const activeExts = licenseState.enabled.filter(id => licenseState.unlocked.includes(id));
+  if (!activeExts.includes('convoi') && opts.np >= 5) opts.np = 4;
+  opts.planetChoice = document.getElementById('opt-planet').value;
+  const cmdSel = document.getElementById('opt-commander');
+  opts.commanderChoice = (activeExts.includes('commandants') && cmdSel) ? cmdSel.value : 'random';
+  const names = ['You', 'Cmdr. Vega', 'Capt. Lyra', 'Eng. Orion', 'Pilot Zara', 'Tech Atlas'].slice(0, opts.np);
+  let pOrder = shuffle(activeExts.includes('secteurs') ? [...PLANETS, ...PLANETS_EXT1] : [...PLANETS]);
+  if (opts.planetChoice === 'aurora_first') { const a = pOrder.find(p => p.id === 'aurora'); if (a) pOrder = [a, ...pOrder.filter(p => p.id !== 'aurora')]; }
+  else if (opts.planetChoice !== 'random') { const ch = pOrder.find(p => p.id === opts.planetChoice); if (ch) pOrder = [ch, ...pOrder.filter(p => p.id !== opts.planetChoice)]; }
+  let assignedCmds = new Array(opts.np).fill(null);
+  if (activeExts.includes('commandants')) {
+    let pool = shuffle([...COMMANDERS_EXT3]);
+    if (opts.commanderChoice !== 'random') { const pk = pool.find(c => c.id === opts.commanderChoice); if (pk) pool = [pk, ...pool.filter(c => c.id !== opts.commanderChoice)]; }
+    assignedCmds = names.map((_, idx) => pool[idx % pool.length].id);
+  }
+  G = {
+    np: opts.np, target: getTarget(opts.np), activeExts, round: 0, planetDeck: pOrder, planet: null,
+    players: names.map((name, idx) => ({ id: idx, name, isHuman: idx === 0, cumul: 0, landings: 0, commander: assignedCmds[idx], mission: null, hand: [], duos: [], bluff: 0, speech: '' })),
+    starter: 0, log: [],
+  };
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  startRound();
+}
+
+function backToLobby() {
+  if (aiTimer) clearTimeout(aiTimer); closeModal(); G = null;
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+  refreshLobbyExtensions();
+}
+
+function toggleMobileLog() {
+  const panel = document.getElementById('log-panel'), btn = document.getElementById('log-toggle-btn');
+  if (!panel) return;
+  const collapsed = panel.classList.toggle('collapsed');
+  if (btn) btn.textContent = collapsed ? 'Show all ▾' : 'Collapse ▴';
+}
+
+function addLog(msg, cls = '') { G.log.unshift({ msg, cls }); if (G.log.length > 60) G.log.pop(); }
+
+function startRound() {
+  G.round++;
+  G.planet = G.planetDeck[(G.round - 1) % G.planetDeck.length];
+  G.deck = makeDeck();
+  G.sasOpen = [{ card: G.deck.pop(), faceUp: true }];
+  G.sasSealed = [];
+  const misPool = extOn('secteurs') ? shuffle([...MISSIONS_EXT1]) : [];
+  for (let i = 0; i < G.players.length; i++) {
+    const p = G.players[i];
+    p.hand = []; p.duos = [];
+    p.bluff = (G.round === 1 && G.np >= 3) ? (p.id >= 4 ? 2 : (p.id >= 2 ? 1 : 0)) : 0;
+    p.speech = '';
+    p.mission = extOn('secteurs') ? misPool[i % misPool.length] : null;
+  }
+  G.cur = G.starter; G.phase = 'action';
+  G.contestedThisTurn = false; G.blockedSealedThisTurn = false;
+  G.extraTurnUsed = false; G.extraTurnQueued = false;
+  G.inOrbit = false; G.orbitCaller = null; G.orbitQueue = [];
+
+  addLog(`— Round ${G.round} on ${G.planet.name} (${G.planet.rule}) —`, 'good');
+  if (extOn('secteurs') && G.players[0].mission) addLog(`★ Secret Mission: ${G.players[0].mission.name} (${G.players[0].mission.desc} → +${G.players[0].mission.pts} pts).`, 'bluff');
+  if (G.round === 1 && G.np >= 3) {
+    const p1 = G.players.slice(2, 4).map(p => p.name).join(', ');
+    const p2 = G.players.slice(4).map(p => p.name).join(', ');
+    addLog(p2 ? `Round 1 seat balance: ${p1} (+1 Bluff) · ${p2} (+2 Bluff).` : `Round 1 seat balance: ${p1} start(s) with +1 Bluff.`, 'bluff');
+  }
+  addLog(`${G.players[G.cur].name} starts the round.`, '');
+  render();
+  if (!G.players[G.cur].isHuman) scheduleAI();
+}
+
+// ============================================================================
+// VISUAL RENDERING
+// ============================================================================
+const ART_PRIMARY = /\/03-web\/(fr|en)\/[^/]*$/.test(window.location.pathname || '') ? '../../assets/web/' : (/\/(fr|en)\/[^/]*$/.test(window.location.pathname || '') ? '../assets/web/' : 'assets/web/');
+const ART_ALT = ART_PRIMARY === 'assets/web/' ? '../../assets/web/' : 'assets/web/';
+function artUrl(file) { return ART_PRIMARY + file; }
+function artUrlAlt(file) { return ART_ALT + file; }
+
+const FAM_ART = {
+  Colonist: 'art_colon.jpg', Habitat: 'art_habitat.jpg', Ore: 'art_minerai.jpg',
+  Terraformer: 'art_terraformeur.jpg', Malfunction: 'art_avarie.jpg', Thruster: 'art_propulseur.jpg',
+  Probe: 'art_sonde.jpg', Grapple: 'art_grappin.jpg', Boarding: 'art_abordage.jpg',
+  Decoy: 'art_leurre.jpg', Smuggler: 'art_contrebandier.jpg',
+};
+const FAM_TAG = {
+  Colonist: '0·1·3·6', Habitat: '3+ · 2pt', Ore: '+1 pt', Terraformer: '+1 / +4',
+  Malfunction: '−2 pts', Thruster: 'DUO ×2', Probe: 'DUO ×2', Grapple: 'DUO ×2',
+  Boarding: 'DUO ×2', Decoy: 'TRAP +3', Smuggler: 'DUO ×2',
+};
+const PLANET_ART = {
+  aurora: 'planet_aurore.jpg', thalassa: 'planet_thalassa.jpg', kepler: 'planet_kepler.jpg',
+  redash: 'planet_cendre.jpg', veil: 'planet_voile.jpg', orion: 'planet_orion.jpg',
+  rift: 'planet_fosse.jpg', ark: 'planet_arche.jpg', hyperion: 'planet_hyperion.jpg',
+  eclipse: 'planet_eclipse.jpg', marche: 'planet_marche.jpg', gravite: 'planet_gravite.jpg',
+  miroir: 'planet_miroir.jpg', fantome: 'planet_fantome.jpg', cristal: 'planet_cristal.jpg',
+};
+
+function renderCardHTML(card, { clickable = false, sm = false, onclick = '', selected = false } = {}) {
+  const f = FAM[card.fam];
+  const cls = `gcard${sm ? ' sm' : ''}${clickable ? ' clickable' : ''}${selected ? ' selected' : ''}`;
+  const humanCmd = (G && G.players && G.players[0]) ? G.players[0].commander : null;
+  const pts = G && G.planet ? duoPoints(card.fam, G.planet.id, humanCmd) : 3;
+  const sub = f.duo ? `DUO +${pts} · ${f.short}` : f.short;
+  const artFile = FAM_ART[card.fam] || 'art_colon.jpg';
+  const tag = FAM_TAG[card.fam] || '';
+  return `
+    <div class="${cls}" style="border-color:${f.col};" ${onclick ? `onclick="${onclick}"` : ''}>
+      <div class="gcard-head" style="background:${f.col};">
+        <span class="gcard-head-ico">${ICONS[card.fam]('#ffffff')}</span>
+        <span>${card.fam}</span>
+      </div>
+      <div class="gcard-meta-row">
+        <span class="gcard-tag" style="background:${f.tint};color:${f.col};border-color:${f.col};">${tag}</span>
+        <span class="gcard-sub">${card.flavor}</span>
+      </div>
+      <div class="gcard-art" style="border-color:${f.col};">
+        <img src="${artUrl(artFile)}" alt="${card.fam}" loading="lazy"
+             onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src=artUrlAlt('${artFile}');}else{this.parentElement.classList.add('no-img');}">
+        <div class="gcard-art-fallback" style="background:${f.tint};">${ICONS[card.fam](f.col)}</div>
+      </div>
+      <div class="gcard-foot" style="background:${f.tint};color:${f.col};">${sub}</div>
+    </div>`;
+}
+
+function renderBackHTML(label = 'ASTRO<br>BLUFF', sm = false) {
+  const backUrl = artUrl('art_back.jpg');
+  return `
+    <div class="gcard-back${sm ? ' sm' : ''}" style="background-image:url('${backUrl}'), url('${artUrlAlt('art_back.jpg')}'), radial-gradient(circle at 50% 50%, #1d356b, #0b132b 75%);">
+      <div class="gcard-back-band"><div class="gcard-back-logo">ASTRO BLUFF</div></div>
+      <div class="gcard-back-band"><div class="gcard-back-lbl">${label}</div></div>
+    </div>`;
+}
+
+function sortHand(hand) {
+  const order = ['Colonist','Habitat','Ore','Terraformer','Thruster','Probe','Grapple','Boarding','Smuggler','Decoy','Malfunction'];
+  hand.sort((a, b) => order.indexOf(a.fam) - order.indexOf(b.fam) || a.id - b.id);
+}
+
+function render() {
+  const th = getThreshold(G.np, G.planet.id);
+  document.getElementById('hud-round').textContent = `Round ${G.round}`;
+  document.getElementById('hud-target').textContent = `Target: ${G.target} pts`;
+  document.getElementById('hud-seuil').textContent = `Guaranteed Threshold: ${th} pts`;
+  const extsHud = document.getElementById('hud-exts');
+  if (extsHud) {
+    if (G.activeExts && G.activeExts.length) {
+      extsHud.textContent = `Exp. ${G.activeExts.map(id => EXPANSIONS.find(e => e.id === id)?.symbol || '').join(' ')}`;
+      extsHud.classList.remove('hidden');
+    } else extsHud.classList.add('hidden');
+  }
+
+  document.getElementById('ui-planet-name').textContent = G.planet.name;
+  document.getElementById('ui-planet-biome').textContent = `· ${G.planet.biome}`;
+  document.getElementById('ui-planet-rule').textContent = G.planet.rule;
+  const pImg = document.getElementById('ui-planet-img');
+  if (pImg) {
+    const pFile = PLANET_ART[G.planet.id] || 'planet_aurore.jpg';
+    pImg.style.display = '';
+    pImg.dataset.alt = '';
+    pImg.dataset.file = pFile;
+    pImg.src = artUrl(pFile);
+    pImg.alt = G.planet.name;
+  }
+
+  const orb = document.getElementById('orbit-alert');
+  if (G.inOrbit) {
+    orb.classList.remove('hidden');
+    orb.textContent = `FINAL ORBIT called by ${G.players[G.orbitCaller].name}! Every other player gets 1 last turn.`;
+  } else {
+    orb.classList.add('hidden');
+  }
+
+  // Opponents
+  const oppsEl = document.getElementById('opponents');
+  oppsEl.innerHTML = G.players.slice(1).map(p => {
+    const isCur = G.cur === p.id && G.phase !== 'round_over' && G.phase !== 'game_over';
+    const duosHTML = p.duos.length
+      ? p.duos.map(d => `<span class="mini-chip" style="background:${FAM[d.fam].col};">${d.fam} (+${d.pts})</span>`).join('')
+      : `<span style="font-size:11px;color:var(--muted);">No Duos played</span>`;
+    const cmd = getCommander(p.commander);
+    return `
+      <div class="opp-card${isCur ? ' active-turn' : ''}">
+        <div class="opp-head">
+          <span>${p.name} ${isCur ? '<span style="color:var(--gold);">● Turn</span>' : ''}</span>
+          <span class="pill" style="padding:2px 8px;font-size:11px;">Total: ${p.cumul}</span>
+        </div>
+        ${cmd ? `<div style="margin-top:4px;"><span class="cmd-pill" title="${cmd.power}">❖ ${cmd.name} · ${cmd.title}</span></div>` : ''}
+        <div class="opp-meta">
+          <span>Hand: <strong>${p.hand.length}</strong> card${p.hand.length===1?'':'s'}</span>
+          <span>·</span>
+          <span>Round Bluff: <strong style="color:${p.bluff<0?'#ff8b85':'var(--gold)'}">${p.bluff>=0?'+'+p.bluff:p.bluff}</strong></span>
+        </div>
+        <div class="opp-duos">${duosHTML}</div>
+        ${p.speech ? `<div class="speech">${p.speech}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  // Center Piles
+  const yourTurnAction = G.cur === 0 && G.phase === 'action';
+  document.getElementById('cnt-open').textContent = `(${G.sasOpen.length})`;
+  const topOpen = G.sasOpen[G.sasOpen.length - 1];
+  document.getElementById('slot-open').innerHTML = topOpen
+    ? renderCardHTML(topOpen.card, { clickable: yourTurnAction, onclick: yourTurnAction ? 'humanTakeOpen()' : '' })
+    : `<div class="gcard-empty">Empty</div>`;
+  document.getElementById('btn-take-open').disabled = !(yourTurnAction && topOpen);
+
+  document.getElementById('cnt-deck').textContent = `(${G.deck.length})`;
+  document.getElementById('slot-deck').innerHTML = G.deck.length > 0
+    ? `<div class="${yourTurnAction && G.deck.length >= 2 ? 'clickable' : ''}" ${yourTurnAction && G.deck.length >= 2 ? 'onclick="humanScan()"' : ''}>${renderBackHTML(`DECK<br>${G.deck.length} CARDS`)}</div>`
+    : `<div class="gcard-empty">Depleted</div>`;
+  document.getElementById('btn-scan').disabled = !(yourTurnAction && G.deck.length >= 2);
+
+  document.getElementById('cnt-sealed').textContent = `(${G.sasSealed.length})`;
+  const topSealed = G.sasSealed[G.sasSealed.length - 1];
+  const slotSealed = document.getElementById('slot-sealed');
+  const sInfo = document.getElementById('sealed-info');
+  if (!topSealed) {
+    slotSealed.innerHTML = `<div class="gcard-empty">Empty</div>`;
+    sInfo.textContent = 'No sealed cards';
+  } else if (topSealed.faceUp) {
+    slotSealed.innerHTML = renderCardHTML(topSealed.card);
+    sInfo.innerHTML = `Revealed by Inspection!${G.blockedSealedThisTurn ? ' <span style="color:#ff9c96;">(locked this turn)</span>' : ''}`;
+  } else {
+    slotSealed.innerHTML = renderBackHTML(topSealed.annLab ? `SEALED<br>"${topSealed.annLab.toUpperCase()}"` : 'FACE-DOWN<br>(no claim)');
+    sInfo.innerHTML = topSealed.annLab
+      ? `Claim: <strong style="color:var(--gold);">"${topSealed.annLab}"</strong> by ${G.players[topSealed.annBy].name}`
+      : `Uncovered older card (no active claim)`;
+  }
+
+  // 6-tab claim track
+  const activeAnn = (topSealed && !topSealed.faceUp) ? topSealed.annLab : null;
+  document.getElementById('ann-track').innerHTML = ANNOUNCE_LABS.map(l => {
+    const lit = activeAnn === l;
+    const bg = lit ? (FAM[l] ? FAM[l].col : '#126e96') : '';
+    const shortL = l === 'Terraformer' ? 'Terra.' : (l === 'Malfunction' ? 'Fault' : l);
+    return `<div class="ann-chip${lit ? ' lit' : ''}" ${lit ? `style="background:${bg};"` : ''}>${shortL}</div>`;
+  }).join('');
+
+  const canContest = yourTurnAction && !G.contestedThisTurn && topSealed && !topSealed.faceUp && topSealed.annLab && topSealed.annBy !== 0;
+  const canTakeSealed = yourTurnAction && topSealed && !G.blockedSealedThisTurn;
+  const primePari = getPrimePari(G.planet.id) * (G.planet.id === 'miroir' ? 2 : 1);
+  const willGetPrime = topSealed && !topSealed.faceUp && topSealed.annLab && topSealed.annBy !== 0;
+
+  document.getElementById('btn-contest').disabled = !canContest;
+  const btnTS = document.getElementById('btn-take-sealed');
+  btnTS.disabled = !canTakeSealed;
+  btnTS.textContent = !topSealed ? 'Empty' : (topSealed.faceUp ? 'Claim' : (willGetPrime ? `Blind Bet (+${primePari})` : 'Claim'));
+
+  // Log
+  document.getElementById('log-list').innerHTML = G.log.map(it => `<div class="log-item ${it.cls}">${it.msg}</div>`).join('');
+
+  // Human Dock
+  const you = G.players[0];
+  sortHand(you.hand);
+  const guar = playerGuaranteed(you);
+  const dock = document.getElementById('player-dock');
+  dock.classList.toggle('your-turn', G.cur === 0 && (G.phase === 'action' || G.phase === 'post'));
+
+  document.getElementById('you-cumul').textContent = `Total: ${you.cumul}`;
+  document.getElementById('you-guar').textContent = `Guaranteed: ${guar} / ${th}`;
+  document.getElementById('you-bluff').textContent = `Bluff: ${you.bluff >= 0 ? '+' + you.bluff : you.bluff}`;
+  const colBadge = document.getElementById('you-colony');
+  if (hasColony(you.hand)) {
+    colBadge.classList.remove('hidden');
+    colBadge.textContent = `★ Colony +${handBaseScore(you.hand, G.planet.id, you.commander).pColony}`;
+  } else colBadge.classList.add('hidden');
+
+  const youCmdEl = document.getElementById('you-cmd');
+  const myCmd = getCommander(you.commander);
+  if (youCmdEl) {
+    if (myCmd) { youCmdEl.classList.remove('hidden'); youCmdEl.textContent = `❖ ${myCmd.name}: ${myCmd.power}`; }
+    else youCmdEl.classList.add('hidden');
+  }
+  const misEl = document.getElementById('you-mission');
+  if (misEl) {
+    if (extOn('secteurs') && you.mission) {
+      const done = you.mission.check(you);
+      misEl.classList.remove('hidden'); misEl.classList.toggle('done', done);
+      misEl.innerHTML = `<span><strong>★ Secret Mission — ${you.mission.name}:</strong> ${you.mission.desc}</span><span class="pill ${done ? 'pill-teal' : 'pill-gold'}" style="padding:2px 8px;font-size:11px;">${done ? `✓ Completed (+${you.mission.pts} pts)` : `+${you.mission.pts} pts at reveal`}</span>`;
+    } else misEl.classList.add('hidden');
+  }
+
+  document.getElementById('you-duos').innerHTML = you.duos.length
+    ? you.duos.map(d => `<span class="mini-chip" style="background:${FAM[d.fam].col};">${d.fam} (+${d.pts} pts)</span>`).join('')
+    : `<span>None</span>`;
+  document.getElementById('you-hand-cnt').textContent = you.hand.length;
+
+  // Phase message & buttons
+  const pm = document.getElementById('phase-msg');
+  const db = document.getElementById('dock-buttons');
+  const hh = document.getElementById('hand-hint');
+  db.innerHTML = ''; hh.textContent = '';
+
+  if (G.cur !== 0 && G.phase !== 'round_over' && G.phase !== 'game_over') {
+    pm.textContent = `${G.players[G.cur].name}'s turn…`;
+  } else if (G.phase === 'action') {
+    pm.textContent = canContest ? 'Your turn: "Inspect!" available, or choose 1 action' : 'Your turn: choose 1 action (Claim, Scan, or Jettison)';
+    if (you.hand.length > 0) db.innerHTML += `<button onclick="openJettisonModal()" class="btn btn-red btn-sm">Jettison 1 Card</button>`;
+    if (G.inOrbit && G.deck.length < 2 && !topOpen && !topSealed && you.hand.length === 0) db.innerHTML += `<button onclick="finishActionPhase()" class="btn btn-sm">Pass (no legal action)</button>`;
+  } else if (G.phase === 'post') {
+    pm.textContent = 'Phase 2: play any matching Duo pairs (optional) or end your turn';
+    const counts = {};
+    for (const c of you.hand) counts[c.fam] = (counts[c.fam] || 0) + 1;
+    for (const dk of DUOS) {
+      if ((counts[dk] || 0) >= 2) {
+        const pts = duoPoints(dk, G.planet.id, you.commander);
+        db.innerHTML += `<button onclick="humanPlayDuo('${dk}')" class="btn btn-sm" style="background:${FAM[dk].col};color:#fff;border-color:var(--gold);">Play ${dk} Duo (+${pts})</button>`;
+      }
+    }
+    if (G.planet.id === 'orion' && you.hand.filter(c => DUOS.includes(c.fam)).length >= 2) {
+      db.innerHTML += `<button onclick="humanPlayScrapDuo()" class="btn btn-sm" style="background:#3a4756;color:#fff;border-color:var(--cyan);">Scrap Duo (+2 pts)</button>`;
+    }
+    if (!G.inOrbit && guar >= th) {
+      db.innerHTML += `<button onclick="humanLand('touchdown')" class="btn btn-teal btn-sm">"Touchdown!"</button>`;
+      db.innerHTML += `<button onclick="humanLand('orbit')" class="btn btn-primary btn-sm">"Final Orbit!"</button>`;
+    }
+    db.innerHTML += G.extraTurnQueued
+      ? `<button onclick="humanEndTurn()" class="btn btn-cyan btn-sm">Take Extra Turn (Thruster) →</button>`
+      : `<button onclick="humanEndTurn()" class="btn btn-sm">End Turn →</button>`;
+  }
+
+  document.getElementById('you-hand').innerHTML = you.hand.length
+    ? you.hand.map(c => renderCardHTML(c, { sm: true })).join('')
+    : `<div style="color:var(--muted);font-size:13px;padding:18px 4px;">Your hold is empty — Scan the Deck or Claim an Airlock card to begin!</div>`;
+}
+
+// ============================================================================
+// HUMAN PLAYER ACTIONS
+// ============================================================================
+function sealCard(card, annLab, byId) {
+  if (G.sasSealed.length > 0) { const prev = G.sasSealed[G.sasSealed.length - 1]; prev.annLab = null; prev.annBy = null; }
+  G.sasSealed.push({ card, faceUp: false, annLab, annBy: byId });
+}
+
+function humanContest() {
+  const top = G.sasSealed[G.sasSealed.length - 1];
+  if (!top || top.faceUp || !top.annLab || top.annBy === 0 || G.contestedThisTurn) return;
+  G.contestedThisTurn = true;
+  top.faceUp = true;
+  const annBy = top.annBy, annLab = top.annLab;
+  top.annLab = null; top.annBy = null;
+  const you = G.players[0], poser = G.players[annBy];
+
+  if (top.card.fam === 'Decoy') {
+    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
+    const gain = addBluff(poser, 3);
+    G.blockedSealedThisTurn = true;
+    addLog(`⚡ DECOY TRIGGERED! Inspecting "${annLab}" hit a Decoy: You ${pen}, ${poser.name} +${gain}. Card locked this turn.`, 'alert');
+    showModal(`
+      <h3>⚡ DECOY TRIGGERED!</h3>
+      <p>${poser.name} planted a <strong>Decoy</strong> under the claim "${annLab}" to ambush your Inspection!</p>
+      <div class="modal-cards">${renderCardHTML(top.card)}</div>
+      <p style="text-align:center;"><strong style="color:#ff9c96;">You: ${pen} Bluff</strong> &nbsp;·&nbsp; <strong style="color:var(--gold);">${poser.name}: +${gain} Bluff</strong></p>
+      <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue Turn</button>
+    `);
+    render(); return;
+  }
+
+  const truth = annLab === labOf(top.card.fam);
+  if (truth) {
+    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
+    const gain = addBluff(poser, 1);
+    G.blockedSealedThisTurn = true;
+    addLog(`INSPECT! "${annLab}" was TRUE (${top.card.fam}): You ${pen}, ${poser.name} +${gain}. Card locked this turn.`, 'alert');
+    showModal(`
+      <h3>"Inspect!" — Claim Was TRUE</h3>
+      <p>${poser.name} claimed <strong>"${annLab}"</strong> and was telling the truth!</p>
+      <div class="modal-cards">${renderCardHTML(top.card)}</div>
+      <p style="text-align:center;"><strong style="color:#ff9c96;">You: ${pen} Bluff</strong> &nbsp;·&nbsp; <strong style="color:var(--gold);">${poser.name}: +${gain} Bluff</strong><br>
+      <small>You take your turn normally, but you cannot claim this revealed card this turn.</small></p>
+      <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue Turn</button>
+    `);
+  } else {
+    const gain = addBluff(you, 2);
+    const pen = addBluff(poser, -2);
+    addLog(`INSPECT! "${annLab}" was FALSE (it was ${top.card.fam}): You +${gain}, ${poser.name} ${pen}!`, 'good');
+    showModal(`
+      <h3>"Inspect!" — Bluff Caught!</h3>
+      <p>${poser.name} claimed <strong>"${annLab}"</strong>, but it was <strong>${top.card.fam}</strong>!</p>
+      <div class="modal-cards">${renderCardHTML(top.card)}</div>
+      <p style="text-align:center;"><strong style="color:#5ce6c8;">You: +${gain} Bluff</strong> &nbsp;·&nbsp; <strong style="color:#ff9c96;">${poser.name}: ${pen} Bluff</strong><br>
+      <small>You may now take your turn normally (and even claim this revealed card if you want it).</small></p>
+      <button onclick="closeModal(); render();" class="btn btn-teal" style="width:100%;">Nice! Continue Turn</button>
+    `);
+  }
+  render();
+}
+
+function humanTakeOpen() {
+  if (G.cur !== 0 || G.phase !== 'action' || G.sasOpen.length === 0) return;
+  const item = G.sasOpen.pop();
+  G.players[0].hand.push(item.card);
+  addLog(`You claim ${item.card.fam} (${item.card.flavor}) from the Open Airlock.`);
+  finishActionPhase();
+}
+
+function humanTakeSealed() {
+  if (G.cur !== 0 || G.phase !== 'action' || G.sasSealed.length === 0 || G.blockedSealedThisTurn) return;
+  const item = G.sasSealed.pop();
+  const basePrime = getPrimePari(G.planet.id);
+  const gotPrime = !item.faceUp && item.annLab && item.annBy !== 0;
+  const prime = gotPrime ? addBluff(G.players[0], basePrime) : 0;
+  G.players[0].hand.push(item.card);
+
+  if (!item.faceUp) {
+    const isTrap = gotPrime && item.card.fam === 'Malfunction' && item.annLab !== 'Malfunction';
+    let trapGain = 0;
+    if (isTrap) { const poser = G.players[item.annBy]; trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2); }
+    const annTxt = item.annLab ? ` (claimed "${item.annLab}")` : '';
+    addLog(`You take a Blind Bet on the Sealed Airlock${annTxt}${gotPrime ? `: +${prime} Bluff` : ''} and find ${item.card.fam}${isTrap ? ` — TRAP! ${G.players[item.annBy].name} scores +${trapGain} Bluff!` : '!'}`, item.card.fam === 'Malfunction' ? 'alert' : 'bluff');
+    showModal(`
+      <h3>Sealed Container Opened!</h3>
+      <p>${gotPrime ? `Blind Bet scored: <strong style="color:var(--gold);">+${prime} Bluff</strong>. ` : ''}Here is what was inside the Sealed Airlock:</p>
+      <div class="modal-cards">${renderCardHTML(item.card)}</div>
+      ${isTrap ? `<p style="text-align:center;color:#ff9c96;"><strong>"Trap!"</strong> ${G.players[item.annBy].name} hid a Malfunction and immediately scores <strong style="color:var(--gold);">+${trapGain} Bluff</strong>!</p>` : (item.card.fam === 'Malfunction' ? `<p style="text-align:center;color:#ff9c96;"><strong>Malfunction claimed!</strong> You'll need a Jettison turn to get rid of it.</p>` : (item.card.fam === 'Decoy' ? `<p style="text-align:center;color:var(--gold);"><strong>Decoy claimed!</strong> 0 pts in hand, great to jettison later to ambush Inspections (+3 Bluff)!</p>` : `<p style="text-align:center;color:#5ce6c8;">Great bet! The card joins your hand.</p>`))}
+      <button onclick="closeModal(); finishActionPhase();" class="btn btn-primary" style="width:100%;">Continue</button>
+    `);
+  } else {
+    addLog(`You claim the revealed ${item.card.fam} from the Sealed Airlock.`);
+    finishActionPhase();
+  }
+}
+
+let scanPair = null;
+function humanScan() { if (G.cur !== 0 || G.phase !== 'action' || G.deck.length < 2) return; scanPair = [G.deck.pop(), G.deck.pop()]; renderScanStep1(); }
+function renderScanStep1() {
+  showModal(`
+    <h3>Scan — Step 1/2: Choose the Card to KEEP</h3>
+    <p>You drew 2 cards. Click the one you add to your hand; the other goes to either Airlock.</p>
+    <div class="modal-cards">
+      ${renderCardHTML(scanPair[0], { clickable: true, onclick: 'pickScanKeep(0)' })}
+      ${renderCardHTML(scanPair[1], { clickable: true, onclick: 'pickScanKeep(1)' })}
+    </div>
+  `);
+}
+function pickScanKeep(idx) {
+  const keep = scanPair[idx], rej = scanPair[1 - idx];
+  G.players[0].hand.push(keep);
+  scanPair = { keep, rej };
+  const isEclipse = G.planet.id === 'eclipse';
+  showModal(`
+    <h3>Scan — Step 2/2: Where to Place the Other Card?</h3>
+    <p>You keep <strong>${keep.fam}</strong>. Choose where to place <strong>${rej.fam}</strong> (${rej.flavor}):</p>
+    <div class="modal-cards">${renderCardHTML(rej)}</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      ${isEclipse ? `<div class="pill pill-gold" style="justify-content:center;padding:8px;">★ TOTAL ECLIPSE: Open Airlock disabled — you must seal it!</div>` : `<button onclick="finishScanOpen()" class="btn btn-teal" style="width:100%;">Place FACE-UP on the Open Airlock</button>`}
+      <div style="${isEclipse ? '' : 'border-top:1px solid var(--border);padding-top:10px;'}">
+        <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">${isEclipse ? 'SEAL FACE-DOWN claiming:' : 'OR SEAL FACE-DOWN on the Sealed Airlock claiming:'}</div>
+        <div class="ann-grid">
+          ${ANNOUNCE_LABS.map(l => `<button onclick="finishScanSealed('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">"${l}"</button>`).join('')}
+        </div>
+      </div>
+    </div>
+  `);
+}
+function finishScanOpen() { const { rej } = scanPair; G.sasOpen.push({ card: rej, faceUp: true }); addLog(`You Scan 2 cards, keep 1, and place ${rej.fam} face-up on the Open Airlock.`); closeModal(); finishActionPhase(); }
+function finishScanSealed(ann) { const { rej } = scanPair; sealCard(rej, ann, 0); addLog(`You Scan 2 cards and seal 1 face-down on the Sealed Airlock claiming "${ann}".`, 'bluff'); closeModal(); finishActionPhase(); }
+
+let dumpSelectedId = null;
+function openJettisonModal() { const hand = G.players[0].hand; if (!hand.length) return; dumpSelectedId = (hand.find(c => c.fam === 'Malfunction' || c.fam === 'Decoy') || hand[0]).id; renderJettisonModal(); }
+function renderJettisonModal() {
+  const hand = G.players[0].hand, sel = hand.find(c => c.id === dumpSelectedId) || hand[0];
+  showModal(`
+    <h3>Jettison a Card to the Sealed Airlock</h3>
+    <p>Uses your entire turn. Hidden Malfunction taken blindly = "Trap!" (+${G.players[0].commander==='nova'?3:2} Bluff). ${extOn('contrebande') ? 'Inspected Decoy = +3 Bluff!' : ''}</p>
+    <div class="modal-cards">${hand.map(c => renderCardHTML(c, { sm: true, clickable: true, selected: c.id === sel.id, onclick: `dumpSelectedId=${c.id}; renderJettisonModal();` })).join('')}</div>
+    <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">Claim aloud:</div>
+    <div class="ann-grid">${ANNOUNCE_LABS.map(l => `<button onclick="confirmJettison('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">"${l}"</button>`).join('')}</div>
+    <button onclick="closeModal()" class="btn btn-sm" style="margin-top:12px;width:100%;">Cancel</button>
+  `);
+}
+function confirmJettison(ann) {
+  const hand = G.players[0].hand, idx = hand.findIndex(c => c.id === dumpSelectedId);
+  if (idx < 0) return;
+  const [card] = hand.splice(idx, 1);
+  sealCard(card, ann, 0);
+  addLog(`You Jettison a card to the Sealed Airlock claiming "${ann}".`, 'bluff');
+  closeModal(); finishActionPhase();
+}
+function finishActionPhase() { G.phase = 'post'; render(); }
+function humanPlayScrapDuo() {
+  const you = G.players[0], duos = you.hand.filter(c => DUOS.includes(c.fam));
+  if (duos.length < 2) return;
+  const d1 = duos[0], d2 = duos.find(c => c.id !== d1.id && c.fam !== d1.fam) || duos[1];
+  you.hand = you.hand.filter(c => c.id !== d1.id && c.id !== d2.id);
+  you.duos.push({ fam: d1.fam, pts: 2 });
+  addLog(`Orion's Wreck: you play a Scrap Duo (${d1.fam} + ${d2.fam}) for +2 pts!`, 'good');
+  render();
+}
+
+function humanPlayDuo(fam) {
+  const you = G.players[0]; let removed = 0;
+  for (let i = you.hand.length - 1; i >= 0 && removed < 2; i--) if (you.hand[i].fam === fam) { you.hand.splice(i, 1); removed++; }
+  if (removed < 2) return;
+  const pts = duoPoints(fam, G.planet.id, you.commander);
+  you.duos.push({ fam, pts });
+  addLog(`You play a ${fam} Duo (+${pts} pts)!`, 'good');
+  if (fam === 'Thruster') {
+    if (!G.extraTurnUsed) { G.extraTurnQueued = true; G.extraTurnUsed = true; addLog(`Thruster effect: you will immediately take 1 extra full turn!`, 'good'); }
+    else addLog(`Thruster: max 1 extra turn in a row reached (points still scored).`, '');
+    render();
+  } else if (fam === 'Probe') {
+    const k = Math.min(3, G.deck.length);
+    if (k === 0) { addLog(`Probe: Deck empty, effect skipped (+${pts} pts kept).`); render(); return; }
+    const drawn = []; for (let i = 0; i < k; i++) drawn.push(G.deck.pop());
+    openProbeModal(drawn);
+  } else if (fam === 'Grapple') {
+    if (G.sasOpen.length === 0 && G.sasSealed.length === 0) { addLog(`Grapple: both Airlocks are empty, effect skipped (+${pts} pts kept).`); render(); return; }
+    openGrappleChooseAirlock();
+  } else if (fam === 'Boarding') {
+    const targets = G.players.filter(p => p.id !== 0 && p.hand.length > 0);
+    if (!targets.length) { addLog(`Boarding: no opponent has cards in hand (+${pts} pts kept).`); render(); return; }
+    if (targets.length === 1) executeHumanBoarding(targets[0].id);
+    else showModal(`<h3>Boarding — Choose a Target</h3><p>Steal 1 random card from an opponent's hand:</p><div style="display:flex;flex-direction:column;gap:8px;">${targets.map(t => `<button onclick="executeHumanBoarding(${t.id})" class="btn btn-primary">${t.name} (${t.hand.length} card${t.hand.length===1?'':'s'})</button>`).join('')}</div>`);
+  } else if (fam === 'Smuggler') {
+    openSmugglerModal();
+  }
+}
+
+function openSmugglerModal() {
+  const you = G.players[0];
+  if (G.sasSealed.length === 0) {
+    if (G.deck.length > 0) {
+      const drawn = G.deck.pop(); you.hand.push(drawn);
+      addLog(`⚡ Smuggler: Sealed Airlock empty — you secretly draw ${drawn.fam}!`, 'good');
+      showModal(`<h3>⚡ Smuggler — Stealth Draw</h3><p>Sealed Airlock is empty, so you draw 1 card from the Deck:</p><div class="modal-cards">${renderCardHTML(drawn)}</div><button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>`);
+    } else { addLog(`Smuggler: Sealed Airlock & Deck empty (+points kept).`); render(); }
+    return;
+  }
+  if (you.hand.length === 0) {
+    const it = G.sasSealed.pop(); you.hand.push(it.card);
+    addLog(`⚡ Smuggler: empty hand — you secretly take the top Sealed card!`, 'good');
+    showModal(`<h3>⚡ Smuggler — Stealth Claim</h3><p>You take the top Sealed card without triggering bets or traps:</p><div class="modal-cards">${renderCardHTML(it.card)}</div><button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>`);
+    return;
+  }
+  showModal(`
+    <h3>⚡ Smuggler — Secret Swap with Sealed Airlock</h3>
+    <p>Click 1 card from your hand to swap secretly with the top card of the Sealed Airlock (no bet, no trap):</p>
+    <div class="modal-cards">${you.hand.map(c => renderCardHTML(c, { sm: true, clickable: true, onclick: `executeHumanSmuggler(${c.id})` })).join('')}</div>
+    <button onclick="closeModal(); render();" class="btn btn-sm" style="width:100%;">Skip swap (keep points)</button>
+  `);
+}
+
+function executeHumanSmuggler(cardId) {
+  const you = G.players[0], idx = you.hand.findIndex(c => c.id === cardId);
+  if (idx < 0 || G.sasSealed.length === 0) { closeModal(); render(); return; }
+  const [given] = you.hand.splice(idx, 1);
+  const top = G.sasSealed.pop();
+  G.sasSealed.push({ card: given, faceUp: false, annLab: null, annBy: null });
+  you.hand.push(top.card);
+  addLog(`⚡ Smuggler: you secretly swapped ${given.fam} for the top Sealed card (${top.card.fam})!`, 'good');
+  showModal(`<h3>⚡ Smuggling Swap Complete!</h3><p>You slipped <strong>${given.fam}</strong> onto the Sealed Airlock and retrieved:</p><div class="modal-cards">${renderCardHTML(top.card)}</div><button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>`);
+}
+
+let probeCards = [];
+function openProbeModal(drawn) {
+  probeCards = drawn;
+  showModal(`
+    <h3>Probe — Choose 1 Card to Take</h3>
+    <p>Here is the top of the Deck. Click the card you add to your hand:</p>
+    <div class="modal-cards">
+      ${drawn.map((c, i) => renderCardHTML(c, { clickable: true, onclick: `pickProbe(${i})` })).join('')}
+    </div>
+  `);
+}
+
+function pickProbe(i) {
+  const [picked] = probeCards.splice(i, 1);
+  G.players[0].hand.push(picked);
+  if (probeCards.length <= 1) {
+    if (probeCards.length === 1) G.deck.push(probeCards[0]);
+    addLog(`Probe: you take 1 card from the top 3 of the Deck.`);
+    closeModal(); render();
+  } else {
+    showModal(`
+      <h3>Probe — Which Card Goes Back ON TOP?</h3>
+      <p>Click the card that will be drawn first on the next turn:</p>
+      <div class="modal-cards">
+        ${probeCards.map((c, idx) => renderCardHTML(c, { clickable: true, onclick: `finishProbeOrder(${idx})` })).join('')}
+      </div>
+    `);
+  }
+}
+
+function finishProbeOrder(topIdx) {
+  const other = probeCards[1 - topIdx];
+  const top = probeCards[topIdx];
+  G.deck.push(other);
+  G.deck.push(top);
+  addLog(`Probe: you take 1 card and reorder the other 2.`);
+  closeModal(); render();
+}
+
+function openGrappleChooseAirlock() {
+  showModal(`
+    <h3>Grapple — Which Airlock to Search Secretly?</h3>
+    <p>You will see every card in the chosen Airlock (including buried/face-down cards) and take 1.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button onclick="openGrapplePile('open')" class="btn btn-teal" style="flex:1;" ${G.sasOpen.length===0?'disabled':''}>Open Airlock (${G.sasOpen.length} card${G.sasOpen.length===1?'':'s'})</button>
+      <button onclick="openGrapplePile('sealed')" class="btn btn-primary" style="flex:1;" ${G.sasSealed.length===0?'disabled':''}>Sealed Airlock (${G.sasSealed.length} card${G.sasSealed.length===1?'':'s'})</button>
+    </div>
+  `);
+}
+
+function openGrapplePile(which) {
+  const pile = which === 'open' ? G.sasOpen : G.sasSealed;
+  showModal(`
+    <h3>Grapple — ${which === 'open' ? 'Open Airlock' : 'Sealed Airlock'} Contents</h3>
+    <p>Ordered from TOP card (left) to bottom (right). Click any card to salvage it:</p>
+    <div class="modal-cards">
+      ${[...pile].reverse().map((it, revIdx) => {
+        const realIdx = pile.length - 1 - revIdx;
+        return renderCardHTML(it.card, { sm: true, clickable: true, onclick: `pickGrapple('${which}', ${realIdx})` });
+      }).join('')}
+    </div>
+  `);
+}
+
+function pickGrapple(which, idx) {
+  const pile = which === 'open' ? G.sasOpen : G.sasSealed;
+  const [it] = pile.splice(idx, 1);
+  G.players[0].hand.push(it.card);
+  addLog(`Grapple: you search the ${which === 'open' ? 'Open Airlock' : 'Sealed Airlock'} and salvage 1 card.`, 'good');
+  closeModal(); render();
+}
+
+function executeHumanBoarding(targetId) {
+  const tgt = G.players[targetId];
+  const r = Math.floor(Math.random() * tgt.hand.length);
+  const [stolen] = tgt.hand.splice(r, 1);
+  G.players[0].hand.push(stolen);
+  addLog(`Boarding on ${tgt.name}: you steal ${stolen.fam}!`, stolen.fam === 'Malfunction' ? 'alert' : 'good');
+  showModal(`
+    <h3>Boarding Raid on ${tgt.name}!</h3>
+    <p>Here is the random card you stole:</p>
+    <div class="modal-cards">${renderCardHTML(stolen)}</div>
+    ${stolen.fam === 'Malfunction' ? `<p style="text-align:center;color:#ff9c96;">Ouch — you pulled a Malfunction!</p>` : `<p style="text-align:center;color:#5ce6c8;">Great haul!</p>`}
+    <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>
+  `);
+}
+
+function humanLand(kind) {
+  if (G.inOrbit) return;
+  if (kind === 'touchdown') {
+    addLog(`You call "TOUCHDOWN!"`, 'good');
+    resolveRound('touchdown', 0);
+  } else {
+    G.inOrbit = true;
+    G.orbitCaller = 0;
+    G.orbitQueue = [];
+    for (let k = 1; k < G.np; k++) G.orbitQueue.push((0 + k) % G.np);
+    G.extraTurnQueued = false;
+    addLog(`You call "FINAL ORBIT!" Every opponent gets 1 last turn.`, 'bluff');
+    advanceTurn();
+  }
+}
+
+function humanEndTurn() {
+  if (!G.inOrbit && G.deck.length < 2 && !G.extraTurnQueued) {
+    addLog(`Deck depleted (< 2 cards): round ends immediately.`, 'alert');
+    resolveRound('deck', null);
+    return;
+  }
+  if (G.extraTurnQueued && (G.inOrbit || G.deck.length >= 2)) {
+    G.extraTurnQueued = false;
+    G.phase = 'action';
+    G.contestedThisTurn = false;
+    G.blockedSealedThisTurn = false;
+    render();
+    return;
+  }
+  advanceTurn();
+}
+
+function advanceTurn() {
+  G.contestedThisTurn = false;
+  G.blockedSealedThisTurn = false;
+  G.extraTurnUsed = false;
+  G.extraTurnQueued = false;
+
+  if (!G.inOrbit && G.deck.length < 2) {
+    addLog(`Deck depleted (< 2 cards): round ends immediately.`, 'alert');
+    resolveRound('deck', null);
+    return;
+  }
+
+  if (G.inOrbit) {
+    if (G.orbitQueue.length === 0) {
+      resolveRound('orbit', G.orbitCaller);
+      return;
+    }
+    G.cur = G.orbitQueue.shift();
+  } else {
+    G.cur = (G.cur + 1) % G.np;
+  }
+
+  G.phase = 'action';
+  render();
+  if (!G.players[G.cur].isHuman) scheduleAI();
+}
+
+// ============================================================================
+// AI OPPONENTS (FULL RULES + 4 EXPANSIONS)
+// ============================================================================
+function aiCardVal(fam, hand, planetId, cmdId = null) {
+  const fams = hand.map(c => c.fam);
+  if (fam === 'Malfunction') {
+    if (planetId === 'rift') {
+      const nMal = fams.filter(x => x === 'Malfunction').length;
+      return nMal >= 2 ? 7.5 : (nMal === 1 ? 0.5 : -2.2);
+    }
+    return planetId === 'marche' ? -4.2 : -3.2;
+  }
+  if (fam === 'Decoy') return 0.35;
+  if (DUOS.includes(fam)) {
+    const pts = duoPoints(fam, planetId, cmdId);
+    const eff = { Thruster: 2.2, Probe: 1.5, Grapple: 1.4, Boarding: 1.4, Smuggler: 1.6 }[fam] || 1.4;
+    return fams.includes(fam) ? (pts + eff) : (0.75 + 0.25 * (pts - 2 + eff));
+  }
+  const cur = handBaseScore(hand, planetId, cmdId).total;
+  const nxt = handBaseScore([...hand, { fam }], planetId, cmdId).total;
+  const imm = nxt - cur;
+  const present = COLONY_FAMS.filter(f => fams.includes(f)).length;
+  const colBump = (COLONY_FAMS.includes(fam) && !fams.includes(fam) && present === 2)
+    ? ((planetId === 'ark' || planetId === 'cristal' || cmdId === 'aria') ? 1.3 : 0.7) : 0;
+
+  if (fam === 'Habitat') {
+    const n = fams.filter(x => x === 'Habitat').length;
+    if (planetId === 'thalassa' || cmdId === 'lyra') return n === 0 ? 1.65 + colBump : imm;
+    return n === 0 ? 0.9 + colBump : (n === 1 ? 1.75 : imm);
+  }
+  if (fam === 'Colonist') {
+    if (planetId === 'gravite') return 2.0 + colBump;
+    const n = fams.filter(x => x === 'Colonist').length;
+    return n === 0 ? 0.85 + colBump : (n === 1 ? 1.35 : imm);
+  }
+  if (fam === 'Ore') {
+    if (planetId === 'kepler' || cmdId === 'soren') {
+      const n = fams.filter(x => x === 'Ore').length;
+      return n === 0 ? 1.3 + colBump : (n === 1 ? 1.9 : imm);
+    }
+    return imm + colBump;
+  }
+  if (fam === 'Terraformer') {
+    const n = fams.filter(x => x === 'Terraformer').length;
+    if (planetId === 'fantome') return n === 0 ? 2.1 + colBump : imm;
+    const m = planetId === 'redash' ? 1.35 : 1.0;
+    return n === 0 ? 1.4 * m + colBump : (n === 1 ? 2.6 * m : (n === 2 ? 2.0 * m : 1.2));
+  }
+  return imm;
+}
+
+function scheduleAI() { if (aiTimer) clearTimeout(aiTimer); aiTimer = setTimeout(runAITurn, opts.speed); }
+
+function runAITurn() {
+  const p = G.players[G.cur];
+  if (!p || p.isHuman || G.phase === 'round_over' || G.phase === 'game_over') return;
+  p.speech = '';
+  const pid = G.planet.id, cmd = p.commander, th = getThreshold(G.np, pid);
+  const basePrime = getPrimePari(pid), effPrime = basePrime * (pid === 'miroir' ? 2 : 1);
+
+  const topS = G.sasSealed[G.sasSealed.length - 1];
+  if (topS && !topS.faceUp && topS.annLab && topS.annBy !== p.id) {
+    const cProb = (topS.annLab === 'Malfunction' ? 0.28 : 0.24) + (cmd === 'kael' ? 0.12 : 0);
+    if (Math.random() < cProb) {
+      topS.faceUp = true;
+      const annBy = topS.annBy, annLab = topS.annLab;
+      topS.annLab = null; topS.annBy = null;
+      const poser = G.players[annBy];
+      if (topS.card.fam === 'Decoy') {
+        const pen = addBluff(p, cmd === 'kael' ? -1 : -2), gain = addBluff(poser, 3);
+        G.blockedSealedThisTurn = true;
+        p.speech = `⚡ DECOY! (${pen} Bluff)`;
+        addLog(`${p.name} inspects "${annLab}": ⚡ DECOY TRIGGERED! ${p.name} ${pen}, ${poser.name} +${gain}.`, 'alert');
+      } else {
+        const truth = annLab === labOf(topS.card.fam);
+        if (truth) {
+          const pen = addBluff(p, cmd === 'kael' ? -1 : -2), gain = addBluff(poser, 1);
+          G.blockedSealedThisTurn = true;
+          p.speech = `"Inspect!" Wrong (${pen})`;
+          addLog(`${p.name} calls "Inspect!" on "${annLab}": TRUE (${topS.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`, 'bluff');
+        } else {
+          const gain = addBluff(p, 2), pen = addBluff(poser, -2);
+          p.speech = `"Inspect!" Lie caught (+${gain})!`;
+          addLog(`${p.name} calls "Inspect!" on "${annLab}": FALSE (${topS.card.fam}) → ${p.name} +${gain}, ${poser.name} ${pen}!`, 'alert');
+        }
+      }
+    }
+  }
+
+  const acts = [];
+  const topO = G.sasOpen[G.sasOpen.length - 1];
+  if (topO) acts.push({ val: aiCardVal(topO.card.fam, p.hand, pid, cmd), kind: 'open' });
+  const curS = G.sasSealed[G.sasSealed.length - 1];
+  if (curS && !G.blockedSealedThisTurn) {
+    if (curS.faceUp) acts.push({ val: aiCardVal(curS.card.fam, p.hand, pid, cmd), kind: 'sealed_open' });
+    else if (!curS.annLab) acts.push({ val: 0.7, kind: 'sealed_plain' });
+    else if (curS.annLab === 'Malfunction') acts.push({ val: -1.5, kind: 'sealed_bet' });
+    else {
+      const rep = curS.annLab === 'Duo' ? 'Thruster' : curS.annLab;
+      const bonus = curS.annBy !== p.id ? effPrime : 0;
+      const avRisk = pid === 'marche' ? -4.2 : -3.2;
+      acts.push({ val: 0.65 * aiCardVal(rep, p.hand, pid, cmd) + 0.35 * avRisk + bonus, kind: 'sealed_bet' });
+    }
+  }
+  if (G.deck.length >= 2) acts.push({ val: 1.4, kind: 'scan' });
+  const malCnt = p.hand.filter(c => c.fam === 'Malfunction').length;
+  if (malCnt > 0 && !(pid === 'rift' && malCnt >= 2)) {
+    acts.push({ val: (pid === 'marche' ? 2.8 : 2.0) * (playerGuaranteed(p) >= th - 3 ? 1.15 : 0.85), kind: 'dump' });
+  } else if (p.hand.some(c => c.fam === 'Decoy') && p.hand.length >= 2) {
+    acts.push({ val: 1.25, kind: 'dump_decoy' });
+  }
+  acts.sort((a, b) => b.val - a.val);
+  const chosen = acts[0];
+
+  if (!chosen) addLog(`${p.name} has no legal action.`);
+  else if (chosen.kind === 'open') { const it = G.sasOpen.pop(); p.hand.push(it.card); p.speech = `Claims ${it.card.fam} from Open Airlock.`; addLog(`${p.name} claims ${it.card.fam} from the Open Airlock.`); }
+  else if (chosen.kind === 'sealed_open') { const it = G.sasSealed.pop(); p.hand.push(it.card); p.speech = `Claims revealed ${it.card.fam} from Sealed Airlock.`; addLog(`${p.name} claims ${it.card.fam} from the Sealed Airlock.`); }
+  else if (chosen.kind === 'sealed_bet' || chosen.kind === 'sealed_plain') {
+    const it = G.sasSealed.pop();
+    const gotP = it.annLab && it.annBy !== p.id;
+    const prime = gotP ? addBluff(p, basePrime) : 0;
+    const isTrap = gotP && it.card.fam === 'Malfunction' && it.annLab !== 'Malfunction';
+    let trapGain = 0;
+    if (isTrap) { const poser = G.players[it.annBy]; trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2); }
+    p.hand.push(it.card);
+    p.speech = isTrap ? `"TRAP!" (${G.players[it.annBy].name} +${trapGain} Bluff)` : (gotP ? `Blind Bet (+${prime} Bluff)!` : `Claims face-down card.`);
+    addLog(`${p.name} claims blindly from the Sealed Airlock${gotP ? ` (+${prime} Bluff)` : ''}${isTrap ? ` — TRAP! ${G.players[it.annBy].name} scores +${trapGain} Bluff!` : ''}.`, isTrap ? 'alert' : 'bluff');
+  } else if (chosen.kind === 'dump' || chosen.kind === 'dump_decoy') {
+    const tf = chosen.kind === 'dump_decoy' ? 'Decoy' : 'Malfunction';
+    const [card] = p.hand.splice(p.hand.findIndex(c => c.fam === tf), 1);
+    const ann = (tf === 'Decoy' || Math.random() < 0.62) ? ['Colonist','Habitat','Ore','Terraformer','Duo'][Math.floor(Math.random()*5)] : 'Malfunction';
+    sealCard(card, ann, p.id);
+    p.speech = `Jettisons a card: "${ann}!"`;
+    addLog(`${p.name} Jettisons a card to the Sealed Airlock claiming "${ann}".`, 'bluff');
+  } else if (chosen.kind === 'scan') {
+    const a = G.deck.pop(), b = G.deck.pop();
+    const keep = aiCardVal(a.fam, p.hand, pid, cmd) >= aiCardVal(b.fam, p.hand, pid, cmd) ? a : b;
+    const rej = keep === a ? b : a;
+    p.hand.push(keep);
+    const rejVal = aiCardVal(rej.fam, p.hand, pid, cmd);
+    const mustSeal = pid === 'eclipse';
+    if (rej.fam === 'Decoy') {
+      const ann = ['Colonist','Habitat','Terraformer','Duo'][Math.floor(Math.random()*4)];
+      sealCard(rej, ann, p.id); p.speech = `Scans & seals: "${ann}!"`; addLog(`${p.name} Scans and seals a card claiming "${ann}".`, 'bluff');
+    } else if (rej.fam === 'Malfunction' && (mustSeal || Math.random() < 0.82)) {
+      const ann = Math.random() < 0.58 ? ['Colonist','Habitat','Terraformer','Duo'][Math.floor(Math.random()*4)] : 'Malfunction';
+      sealCard(rej, ann, p.id); p.speech = `Scans & seals: "${ann}!"`; addLog(`${p.name} Scans and seals a card claiming "${ann}".`, 'bluff');
+    } else if (rejVal >= 1.5 && (p.hand.some(c => c.fam === 'Grapple') || Math.random() < 0.22)) {
+      sealCard(rej, 'Malfunction', p.id); p.speech = `Scans & seals: "Malfunction!"`; addLog(`${p.name} Scans and seals a card claiming "Malfunction".`, 'bluff');
+    } else if (mustSeal || Math.random() < 0.25) {
+      const ann = labOf(rej.fam); sealCard(rej, ann, p.id); p.speech = `Scans & seals: "${ann}!"`; addLog(`${p.name} Scans and seals a card claiming "${ann}".`, 'bluff');
+    } else {
+      G.sasOpen.push({ card: rej, faceUp: true }); p.speech = `Scans & discards ${rej.fam} (Open).`; addLog(`${p.name} Scans 2 cards and places ${rej.fam} on the Open Airlock.`);
+    }
+  }
+
+  let extra = false, played = true;
+  while (played) {
+    played = false;
+    const cnt = {};
+    for (const c of p.hand) cnt[c.fam] = (cnt[c.fam] || 0) + 1;
+    for (const dk of DUOS) {
+      if ((cnt[dk] || 0) >= 2) {
+        let rem = 0;
+        for (let i = p.hand.length - 1; i >= 0 && rem < 2; i--) if (p.hand[i].fam === dk) { p.hand.splice(i, 1); rem++; }
+        const pts = duoPoints(dk, pid, cmd);
+        p.duos.push({ fam: dk, pts });
+        addLog(`${p.name} plays a ${dk} Duo (+${pts} pts)!`, 'good');
+        played = true;
+        if (dk === 'Thruster') { if (!G.extraTurnUsed) { extra = true; G.extraTurnUsed = true; } }
+        else if (dk === 'Probe') {
+          const k = Math.min(3, G.deck.length);
+          if (k > 0) {
+            const dr = []; for (let j = 0; j < k; j++) dr.push(G.deck.pop());
+            dr.sort((x, y) => aiCardVal(y.fam, p.hand, pid, cmd) - aiCardVal(x.fam, p.hand, pid, cmd));
+            p.hand.push(dr.shift());
+            dr.sort((x, y) => aiCardVal(x.fam, p.hand, pid, cmd) - aiCardVal(y.fam, p.hand, pid, cmd));
+            for (const x of dr) G.deck.push(x);
+          }
+        } else if (dk === 'Grapple') {
+          let best = null;
+          for (const [which, pile] of [['open', G.sasOpen], ['sealed', G.sasSealed]]) {
+            pile.forEach((it, idx) => { const v = aiCardVal(it.card.fam, p.hand, pid, cmd); if (!best || v > best.v) best = { v, which, idx }; });
+          }
+          if (best && best.v > -1.0) {
+            const [it] = (best.which === 'open' ? G.sasOpen : G.sasSealed).splice(best.idx, 1);
+            p.hand.push(it.card); addLog(`${p.name} searches the ${best.which==='open'?'Open Airlock':'Sealed Airlock'} with Grapple.`);
+          }
+        } else if (dk === 'Boarding') {
+          const tgts = G.players.filter(x => x.id !== p.id && x.hand.length > 0);
+          if (tgts.length) {
+            tgts.sort((a, b) => b.hand.length - a.hand.length);
+            const tgt = tgts[0], [st] = tgt.hand.splice(Math.floor(Math.random() * tgt.hand.length), 1);
+            p.hand.push(st);
+            addLog(tgt.id === 0 ? `${p.name} steals ${st.fam} (${st.flavor}) from you with Boarding!` : `${p.name} steals 1 card from ${tgt.name} with Boarding.`, tgt.id === 0 ? (st.fam==='Malfunction'?'good':'alert') : '');
+          }
+        } else if (dk === 'Smuggler') {
+          if (G.sasSealed.length > 0 && p.hand.length > 0) {
+            let wi = 0, wv = Infinity;
+            p.hand.forEach((c, idx) => { const v = aiCardVal(c.fam, p.hand.filter((_, j) => j !== idx), pid, cmd); if (v < wv) { wv = v; wi = idx; } });
+            const [given] = p.hand.splice(wi, 1), top = G.sasSealed.pop();
+            G.sasSealed.push({ card: given, faceUp: false, annLab: null, annBy: null });
+            p.hand.push(top.card);
+            addLog(`⚡ ${p.name} secretly swaps 1 card with the Sealed Airlock (Smuggler).`, 'bluff');
+          } else if (G.deck.length > 0) { p.hand.push(G.deck.pop()); addLog(`⚡ ${p.name} draws 1 card secretly (Smuggler).`, 'bluff'); }
+        }
+        break;
+      }
+    }
+  }
+
+  if (!G.inOrbit) {
+    const guar = playerGuaranteed(p);
+    if (guar >= th && !(extra && guar < th + 3 && G.deck.length >= 2)) {
+      if (guar >= th + 3 && Math.random() < 0.62) {
+        G.inOrbit = true; G.orbitCaller = p.id; G.orbitQueue = [];
+        for (let k = 1; k < G.np; k++) G.orbitQueue.push((p.id + k) % G.np);
+        p.speech = `"FINAL ORBIT!"`; addLog(`${p.name} calls "FINAL ORBIT!" (1 last turn each)`, 'alert');
+        advanceTurn(); return;
+      } else {
+        p.speech = `"TOUCHDOWN!"`; addLog(`${p.name} calls "TOUCHDOWN!"`, 'alert');
+        resolveRound('touchdown', p.id); return;
+      }
+    }
+  }
+  if (!G.inOrbit && G.deck.length < 2) { addLog(`Deck depleted (< 2 cards): round ends.`, 'alert'); resolveRound('deck', null); return; }
+  if (extra && (G.inOrbit || G.deck.length >= 2)) { p.speech = `Takes an extra turn (Thruster)!`; G.contestedThisTurn = false; G.blockedSealedThisTurn = false; render(); scheduleAI(); return; }
+  advanceTurn();
+}
+
+// ============================================================================
+// ROUND END & SCORING
+// ============================================================================
+function resolveRound(reason, callerId) {
+  G.phase = 'round_over';
+  const pid = G.planet.id;
+
+  let hyperionNote = '';
+  if (pid === 'hyperion') {
+    const passed = G.players.map(pl => {
+      if (!pl.hand.length) return null;
+      let wi = 0, wg = Infinity, baseAll = handBaseScore(pl.hand, pid, pl.commander).total;
+      pl.hand.forEach((c, idx) => { const g = baseAll - handBaseScore(pl.hand.filter((_, i) => i !== idx), pid, pl.commander).total; if (g < wg) { wg = g; wi = idx; } });
+      return pl.hand.splice(wi, 1)[0];
+    });
+    passed.forEach((card, j) => { if (card) G.players[(j + 1) % G.np].hand.push(card); });
+    hyperionNote = ' (Hyperion Vortex: everyone passed 1 card to the left before scoring!)';
+  }
+
+  const terCounts = G.players.map(p => p.hand.filter(c => c.fam === 'Terraformer').length);
+  const mxTer = Math.max(...terCounts);
+  const terWinIdx = (pid !== 'fantome' && mxTer >= 2 && terCounts.filter(x => x === mxTer).length === 1) ? terCounts.indexOf(mxTer) : -1;
+  const terBonusVal = pid === 'redash' ? 6 : 4;
+
+  const details = G.players.map(p => {
+    const hb = handBaseScore(p.hand, pid, p.commander);
+    const duoPts = p.duos.reduce((s, d) => s + d.pts, 0);
+    const terBon = p.id === terWinIdx ? terBonusVal : 0;
+    const misOk = extOn('secteurs') && p.mission && p.mission.check(p);
+    const misBon = misOk ? p.mission.pts : 0;
+    const full = hb.total + duoPts + terBon + misBon + p.bluff;
+    return { p, hb, duoPts, terBon, misOk, misBon, full, finalScoreCol: hb.total + duoPts + terBon + misBon, note: '' };
+  });
+
+  const mxFull = Math.max(...details.map(d => d.full));
+  const strictlyBest = id => details[id].full === mxFull && details.filter(d => d.full === mxFull).length === 1;
+
+  let banner = '';
+  if (reason === 'touchdown') {
+    if (strictlyBest(callerId)) {
+      details[callerId].finalScoreCol += 1; details[callerId].note = 'Touchdown (+1)'; G.players[callerId].landings++;
+      banner = `${G.players[callerId].name} touched down strictly in 1st and earns +1 point!`;
+    } else { details[callerId].note = 'Touchdown (not solo 1st)'; banner = `${G.players[callerId].name} called Touchdown, but did not finish strictly in 1st.`; }
+  } else if (reason === 'orbit') {
+    if (strictlyBest(callerId)) {
+      details[callerId].finalScoreCol += 2; details[callerId].note = 'Final Orbit WON (+2)!'; G.players[callerId].landings++;
+      for (const d of details) if (d.p.id !== callerId) { d.finalScoreCol = d.duoPts; d.note = 'Hand lost (Duos+Bluff)'; }
+      banner = `Final Orbit SUCCEEDED for ${G.players[callerId].name} (+2 pts)! Opponents keep only Duos + Bluff.`;
+    } else {
+      details[callerId].finalScoreCol = details[callerId].duoPts; details[callerId].note = 'Final Orbit LOST!';
+      banner = `Final Orbit FAILED for ${G.players[callerId].name}! They keep only Duos + Bluff.`;
+    }
+  } else banner = `Deck depleted: everyone scores their full total (no landing bonus).`;
+
+  for (const d of details) { d.roundTotal = d.finalScoreCol + d.p.bluff; d.p.cumul += d.roundTotal; }
+  const gameOver = G.players.some(p => p.cumul >= G.target);
+  if (gameOver) G.phase = 'game_over';
+  const mnCum = Math.min(...G.players.map(p => p.cumul));
+  const lowCands = G.players.filter(p => p.cumul === mnCum);
+  G.starter = lowCands.length === 1 ? lowCands[0].id : (G.starter + 1) % G.np;
+  render();
+  const winner = [...G.players].sort((a, b) => b.cumul - a.cumul || b.landings - a.landings)[0];
+
+  showModal(`
+    <h3>${gameOver ? `Game Over — ${winner.name} Wins!` : `End of Round ${G.round} (${G.planet.name})`}</h3>
+    <p>${banner}${hyperionNote}</p>
+    <div class="score-wrap"><table class="score-table">
+      <thead><tr><th>Player</th><th>Revealed Hand</th><th>Score</th><th>Bluff</th><th>Round</th><th>Total</th></tr></thead>
+      <tbody>
+        ${details.map(d => `
+          <tr>
+            <td><strong>${d.p.name}</strong>${d.p.commander ? `<br><small style="color:#dfc2ff;">❖ ${getCommander(d.p.commander).name}</small>` : ''}${d.note ? `<br><small style="color:var(--gold);">${d.note}</small>` : ''}</td>
+            <td style="font-size:11.5px;color:var(--muted);">
+              ${d.p.hand.length ? d.p.hand.map(c => c.fam).join(', ') : '<em>empty</em>'}
+              ${d.hb.pColony ? `<br><strong style="color:var(--gold);">★ Colony +${d.hb.pColony}</strong>` : ''}
+              ${d.terBon ? `<br><strong style="color:#c89aff;">★ Terra. Maj. +${d.terBon}</strong>` : ''}
+              ${d.misBon ? `<br><strong style="color:var(--cyan);">★ Mission ${d.p.mission.name} +${d.misBon}</strong>` : ''}
+              ${d.duoPts ? `<br><strong style="color:#5ce6c8;">Duos +${d.duoPts}</strong>` : ''}
+            </td>
+            <td style="font-family:monospace;">${d.finalScoreCol}</td>
+            <td style="font-family:monospace;color:var(--gold);">${d.p.bluff>=0?'+'+d.p.bluff:d.p.bluff}</td>
+            <td style="font-family:monospace;font-weight:700;">${d.roundTotal}</td>
+            <td style="font-family:monospace;font-weight:800;color:${d.p.cumul>=G.target?'#5ce6c8':'#fff'};">${d.p.cumul} / ${G.target}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table></div>
+    ${gameOver
+      ? `<div style="display:flex;gap:10px;margin-top:12px;"><button onclick="closeModal(); startGame();" class="btn btn-primary" style="flex:1;">Play Again</button><button onclick="backToLobby();" class="btn" style="flex:1;">Back to Setup</button></div>`
+      : `<button onclick="closeModal(); startRound();" class="btn btn-primary" style="width:100%;margin-top:10px;">Round ${G.round + 1} — Reveal New Planet (${G.players[G.starter].name} starts)</button>`
+    }
+  `);
+}
+
+// ============================================================================
+// UTILITY MODALS & COMPLETE 5-TAB ENGLISH RULES
+// ============================================================================
+function showModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('modal-bg').classList.remove('hidden');
+}
+function closeModal() {
+  document.getElementById('modal-bg').classList.add('hidden');
+}
+
+function openRulesDetailed(tab = 'tour') {
+  const tabs = [
+    ['tour', '1. Turn & Setup'],
+    ['bluff', '2. Bluffing (+2 / −2)'],
+    ['bareme', '3. Scoring & Duos'],
+    ['planetes', '4. Planets'],
+    ['fin', '5. Endgame & Edge Cases'],
+    ['extensions', '6. Expansions'],
+  ];
+  const curPlId = G && G.planet ? G.planet.id : null;
+  let body = '';
+
+  if (tab === 'tour') {
+    body = `
+      <div class="rules-box">
+        <h4>Goal &amp; Setup</h4>
+        <p style="margin:0 0 6px;">A colonization convoy enters an uncharted system. Fill your cargo holds, trigger tactical Duos, dodge <strong>Malfunctions</strong>, and bluff on the <strong>Sealed Airlock</strong>.</p>
+        <ul>
+          <li><strong>Deck (58 play cards)</strong> in the center, between the <strong>Open Airlock</strong> (starts with 1 face-up card) and the <strong>Sealed Airlock</strong> (starts empty).</li>
+          <li><strong>Planet Cards (9 separate cards):</strong> reveal 1 at the start of each round; its modifier applies for the entire round.</li>
+          <li><strong>No starting hands:</strong> cards in hand stay secret; only played Duo pairs sit face-up in front of you.</li>
+          <li><strong>Starting player &amp; seat balance:</strong> youngest starts Round 1 (at 3p, P3 starts with <strong>+1 Bluff</strong>; at 4p, P3 &amp; P4 start with <strong>+1 Bluff</strong>). In later rounds, the lowest cumulative score starts.</li>
+        </ul>
+      </div>
+      <div class="rules-box">
+        <h4>Turn Structure (in order)</h4>
+        <ul>
+          <li><strong>0. Optional Inspect (max 1/turn, before your action):</strong> if the top Sealed Airlock card is face-down with an active claim by <em>another player</em>, you may call <strong>"Inspect!"</strong>.</li>
+          <li><strong>1. Take One Action (mandatory):</strong>
+            <ul>
+              <li><strong>Claim:</strong> take the top card of the <em>Open Airlock</em> (free) or <em>Sealed Airlock</em> (if an active face-down claim by another player: immediately score <strong>+2 Bluff</strong>, or +3 on Veil Nebula, then peek secretly).</li>
+              <li><strong>Scan:</strong> draw the top 2 Deck cards, keep 1 in hand, and place the other either <em>face-up</em> on the Open Airlock, or <em>face-down + spoken claim</em> on the Sealed Airlock.</li>
+              <li><strong>Jettison:</strong> place 1 card from your hand <em>face-down + spoken claim</em> on the Sealed Airlock. Uses your entire turn. The only voluntary way to ditch a Malfunction.</li>
+            </ul>
+          </li>
+          <li><strong>2. Play Duo Pairs (optional, as many as you like):</strong> play 2 identical cards face-up in front of you (+3 permanent pts, or +4 on some Planets) and resolve the effect immediately.</li>
+          <li><strong>3. End of Turn:</strong> if your <strong>guaranteed total</strong> reaches the threshold (11 / 10 / 9), you may call <strong>"Touchdown!"</strong> or <strong>"Final Orbit!"</strong>. Otherwise, if fewer than 2 cards remain in the Deck (and no Thruster extra turn is queued), the round ends immediately.</li>
+        </ul>
+      </div>`;
+  } else if (tab === 'bluff') {
+    body = `
+      <div class="rules-box">
+        <h4>Claims on the Sealed Airlock</h4>
+        <p style="margin:0 0 6px;">Every card placed face-down on the <strong>Sealed Airlock</strong> carries a spoken claim from 6 families: <strong>Colonist, Habitat, Ore, Terraformer, Duo, or Malfunction</strong> — truth or lie.</p>
+        <ul>
+          <li><strong>Blind Bet (+2 Bluff):</strong> claim another player's active sealed card without inspecting it. Immediately score <strong>+2 Bluff</strong>, peek secretly, and keep whatever is inside.</li>
+          <li><strong>"Inspect!" — FALSE Claim:</strong> inspector scores <strong>+2</strong>, claimer scores <strong>−2</strong>. Card stays face-up and inspector plays their turn normally (and may claim it!).</li>
+          <li><strong>"Inspect!" — TRUE Claim:</strong> inspector scores <strong>−2</strong>, claimer scores <strong>+1</strong>. Card stays face-up, and inspector plays their turn <strong>but cannot claim that card this turn</strong>.</li>
+          <li><strong>Covering a card:</strong> any new card placed on the Sealed Airlock <em>permanently</em> cancels the previous card's claim (even if uncovered later via Claim or Grapple).</li>
+        </ul>
+      </div>
+      <div class="rules-box">
+        <h4>Three Smart Ways to Bluff</h4>
+        <ul>
+          <li><strong>Poison:</strong> claim "Colonist" or "Duo" on a Malfunction to bait an opponent with the +2 Blind Bet bonus.</li>
+          <li><strong>Stash:</strong> claim "Malfunction" on a great card you can't keep yet, then salvage it later with a <strong>Grapple</strong> Duo.</li>
+          <li><strong>Trap an Inspection:</strong> claim "Malfunction" truthfully on a real Malfunction (or tell the truth on a strong card) to punish trigger-happy Inspections (−2 / +1).</li>
+        </ul>
+      </div>`;
+  } else if (tab === 'bareme') {
+    body = `
+      <div class="rules-box">
+        <h4>The 5 Hand Families (38 cards) + Complete Colony</h4>
+        <table class="score-table" style="margin:6px 0;">
+          <thead><tr><th>Family</th><th>Qty</th><th>End-of-Round Scoring</th></tr></thead>
+          <tbody>
+            <tr><td><strong style="color:#6ca6f0;">Colonists</strong></td><td>8</td><td>Escalating bonus (+1, +2, +3…): <strong>1→0 · 2→1 · 3→3 · 4→6 · 5→10 · 6→15 · 7→21 · 8→28 pts</strong></td></tr>
+            <tr><td><strong style="color:#4ce6c5;">Habitats</strong></td><td>7</td><td>0 under 3 modules. From 3+: <strong>2 pts each</strong> (3→6, 4→8, 5→10, 6→12, 7→14)</td></tr>
+            <tr><td><strong style="color:#f0c351;">Ore</strong></td><td>9</td><td><strong>1 pt</strong> each (key piece for Complete Colony)</td></tr>
+            <tr><td><strong style="color:#c89aff;">Terraformers</strong></td><td>6</td><td><strong>1 pt</strong> each + <strong>+4</strong> for <em>strictly</em> the most (min 2; tie: nobody)</td></tr>
+            <tr><td><strong style="color:#ff8b85;">Malfunctions</strong></td><td>8</td><td><strong>−2 pts</strong> each if still in hand. Cannot be played (Jettison only).</td></tr>
+            <tr><td><strong style="color:var(--gold);">★ Complete Colony</strong></td><td>Bonus</td><td><strong>+2 pts</strong> if your hand contains 1+ Colonist, 1+ Habitat, 1+ Ore &amp; 1+ Terraformer (once/round, counts toward threshold).</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="rules-box">
+        <h4>The 4 Tactical Duo Families (20 cards — 3 pts per played pair)</h4>
+        <ul>
+          <li><strong style="color:#f5985b;">Thruster (4 cards):</strong> immediately take 1 extra full turn (<strong>max 1 extra turn in a row</strong>; a 2nd pair still scores its points).</li>
+          <li><strong style="color:#54c5d9;">Probe (6 cards):</strong> secretly look at the top 3 Deck cards, take 1 into hand, and return the other 2 in any order.</li>
+          <li><strong style="color:#b8c7d9;">Grapple (6 cards):</strong> secretly search either the Open or Sealed Airlock (including buried/face-down cards), take 1, and return the rest in the same order &amp; facing.</li>
+          <li><strong style="color:#e87ab8;">Boarding (4 cards):</strong> pick an opponent and steal 1 random card from their hand (watch out: you might pull a Malfunction!).</li>
+        </ul>
+      </div>`;
+  } else if (tab === 'planetes') {
+    const shown = extOn('secteurs') ? [...PLANETS, ...PLANETS_EXT1] : PLANETS;
+    body = `
+      <div class="rules-box">
+        <h4>The ${shown.length} Planet Cards (Reveal 1 Per Round)</h4>
+        <table class="score-table" style="margin:6px 0;">
+          <thead><tr><th>Planet</th><th>Biome</th><th>Round Modifier</th></tr></thead>
+          <tbody>
+            ${shown.map(pl => `
+              <tr ${pl.id === curPlId ? 'style="background:rgba(229,184,66,0.14);"' : ''}>
+                <td><strong style="color:var(--gold);">${pl.ext ? '★ ' : ''}${pl.name}</strong>${pl.id === curPlId ? ' <span class="pill pill-gold" style="padding:1px 6px;font-size:10px;">Active</span>' : ''}</td>
+                <td style="font-size:11.5px;">${pl.biome}</td>
+                <td>${pl.rule}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } else if (tab === 'extensions') {
+    body = EXPANSIONS.map(ex => {
+      const unl = isUnlocked(ex.id), act = extOn(ex.id);
+      return `<div class="rules-box"><h4><span class="ext-sym" style="background:${ex.color};">${ex.symbol}</span> ${ex.name} <span class="ext-badge ${unl ? 'b-ok' : 'b-lock'}" style="margin-left:6px;">${act ? 'Active' : (unl ? 'Unlocked' : '🔒 Locked')}</span></h4><ul>${ex.details.map(d => `<li>${d}</li>`).join('')}</ul></div>`;
+    }).join('');
+  } else if (tab === 'fin') {
+    body = `
+      <div class="rules-box">
+        <h4>Guaranteed Threshold vs Full Total</h4>
+        <ul>
+          <li><strong>Guaranteed Threshold to end a round:</strong> <strong>11 pts</strong> (2p) · <strong>10 pts</strong> (3p) · <strong>9 pts</strong> (4p) <em>(−1 on Hyperion)</em>.</li>
+          <li><strong>Guaranteed Total</strong> = Hand (sets + Complete Colony − Malfunctions + Terraformers at 1 pt each) + Played Duos + Bluff column — <strong>excluding the hidden +4/+6 Terraformer majority bonus</strong>, so you always know for certain when you qualify.</li>
+          <li><strong>Full Total</strong> (at reveal) = Guaranteed Total + Terraformer majority bonus.</li>
+        </ul>
+      </div>
+      <div class="rules-box">
+        <h4>"Touchdown!" vs "Final Orbit!" &amp; Winning the Game</h4>
+        <ul>
+          <li><strong>"Touchdown!":</strong> immediate reveal. Everyone scores their full total. The caller earns <strong>+1</strong> if they have <em>strictly</em> the highest full total.</li>
+          <li><strong>"Final Orbit!":</strong> every other player gets <strong>1 final turn</strong> (cannot end the round). If the caller remains <em>strictly</em> 1st, they score full <strong>+2 pts</strong> and opponents keep only <strong>Duos + Bluff</strong>. Otherwise (including ties), it flips: the caller keeps only <strong>Duos + Bluff</strong> and opponents score full!</li>
+          <li><strong>Game Target (cumulative Score + Bluff):</strong> <strong>46 pts</strong> (2p) · <strong>38 pts</strong> (3p) · <strong>32 pts</strong> (4p), ~4–5 rounds. Tiebreaker: most successful round landings.</li>
+        </ul>
+      </div>
+      <div class="rules-box">
+        <h4>Edge Cases</h4>
+        <ul>
+          <li><strong>No double-counting:</strong> the <em>Bluff</em> column is always kept (even if you lose Final Orbit) and added once to the <em>Score</em> column.</li>
+          <li><strong>Your own sealed card:</strong> you can never inspect your own card or gain the +2 Blind Bet bonus by taking it back.</li>
+          <li><strong>Deck depleted:</strong> with &lt; 2 cards at end of turn (outside Final Orbit), immediate reveal with no landing bonus. During Final Orbit with &lt; 2 cards, Scan is unavailable.</li>
+          <li><strong>Duos with no target</strong> (empty hands or airlocks): the pair still scores its 3/4 pts; only the effect is skipped.</li>
+        </ul>
+      </div>`;
+  }
+
+  showModal(`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <h3 style="margin:0;">Complete Rules — AstroBluff v0.7</h3>
+      <button onclick="closeModal()" class="btn btn-sm">Close ✕</button>
+    </div>
+    <div class="rules-tabs">
+      ${tabs.map(([id, lab]) => `<button onclick="openRulesDetailed('${id}')" class="rules-tab${id === tab ? ' active' : ''}">${lab}</button>`).join('')}
+    </div>
+    ${body}
+    <button onclick="closeModal()" class="btn btn-primary" style="width:100%;margin-top:6px;">Close Rules</button>
+  `);
+}
+
+initLobby();
+</script>
+<script src="../multiplayer.js" defer></script>
+</body>
+</html>

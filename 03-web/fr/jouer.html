@@ -1,0 +1,2804 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AstroBluff — Jouer en ligne (Solo &amp; Multijoueur)</title>
+  <style>
+    :root {
+      --bg: #091024;
+      --bg2: #0f1a38;
+      --panel: #142246;
+      --panel2: #1a2c59;
+      --border: #2a3f73;
+      --text: #f3f6fc;
+      --muted: #9ab0d4;
+      --gold: #e5b842;
+      --cyan: #54c5d9;
+      --teal: #1ca68a;
+      --red: #d94841;
+      --purple: #9b59d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 15%, #162652 0%, #091024 55%, #060b1a 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 120ms ease, filter 120ms ease, opacity 120ms ease;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 12px 14px 28px; }
+    .hidden { display: none !important; }
+
+    /* Top HUD */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; background: rgba(15, 26, 56, 0.92); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px; margin-bottom: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; color: var(--gold); letter-spacing: 0.3px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill-gold { background: rgba(229,184,66,0.18); border-color: var(--gold); color: var(--gold); }
+    .pill-cyan { background: rgba(84,197,217,0.16); border-color: var(--cyan); color: var(--cyan); }
+    .pill-teal { background: rgba(28,166,138,0.2); border-color: var(--teal); color: #5ce6c8; }
+    .pill-red  { background: rgba(217,72,65,0.22); border-color: var(--red); color: #ff9c96; }
+
+    .btn {
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700;
+      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-primary { background: var(--gold); color: #091024; border-color: var(--gold); }
+    .btn-teal    { background: var(--teal); color: #fff; border-color: #27c7a7; }
+    .btn-red     { background: var(--red); color: #fff; border-color: #f0655e; }
+    .btn-cyan    { background: #167fa1; color: #fff; border-color: var(--cyan); }
+    .btn-sm      { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    /* Lobby */
+    .lobby {
+      max-width: 680px; margin: 28px auto; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 20px; padding: 26px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    }
+    .lobby h2 { margin: 0 0 6px; font-size: 26px; color: var(--gold); }
+    .lobby p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .opt-group { margin-bottom: 16px; }
+    .opt-label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+    .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+    .seg button { flex: 1; min-width: 110px; padding: 10px; border-radius: 10px; background: var(--bg2); color: var(--text); border: 1px solid var(--border); font-weight: 700; font-size: 13px; }
+    .seg button.active { background: var(--gold); color: #091024; border-color: var(--gold); }
+    select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; background: var(--bg2);
+      color: var(--text); border: 1px solid var(--border); font-size: 13px; font-family: inherit;
+    }
+
+    /* Opponents row */
+    .opponents {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px; margin-bottom: 12px;
+    }
+    .opp-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 12px; position: relative;
+    }
+    .opp-card.active-turn { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(229,184,66,0.28); }
+    .opp-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    .opp-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .opp-duos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .mini-chip {
+      padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff;
+    }
+    .speech {
+      margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 12px;
+      background: rgba(84,197,217,0.14); border: 1px solid rgba(84,197,217,0.35); color: #d6f5fc;
+    }
+
+    /* Main board grid */
+    .table-grid {
+      display: grid; grid-template-columns: 1fr 290px; gap: 12px; margin-bottom: 12px;
+    }
+    @media (max-width: 900px) { .table-grid { grid-template-columns: 1fr; } }
+
+    .center-board {
+      background: linear-gradient(180deg, rgba(20,34,70,0.88), rgba(12,21,46,0.92));
+      border: 1px solid var(--border); border-radius: 18px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .planet-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 9px 12px; border-radius: 12px;
+      background: linear-gradient(90deg, rgba(11,19,43,0.92), rgba(20,34,70,0.82));
+      border: 1.5px solid rgba(229,184,66,0.42);
+    }
+    .planet-left { display: flex; align-items: center; gap: 10px; }
+    .planet-thumb {
+      width: 48px; height: 48px; border-radius: 10px; object-fit: cover;
+      border: 1.5px solid var(--gold); box-shadow: 0 4px 10px rgba(0,0,0,0.45); flex-shrink: 0;
+    }
+    .planet-banner .pname { font-size: 15px; font-weight: 800; color: var(--gold); letter-spacing: 0.4px; }
+    .planet-banner .prule { font-size: 12.5px; color: var(--text); max-width: 520px; line-height: 1.35; }
+
+    .piles-row {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: stretch;
+    }
+    @media (max-width: 600px) { .piles-row { grid-template-columns: 1fr; } }
+
+    .pile-slot {
+      background: rgba(9,16,36,0.58); border: 1.5px dashed var(--border); border-radius: 14px;
+      padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      gap: 8px; min-height: 292px; text-align: center;
+    }
+    .pile-slot.open-slot   { border-color: rgba(28,166,138,0.65); }
+    .pile-slot.deck-slot   { border-color: rgba(84,197,217,0.65); }
+    .pile-slot.sealed-slot { border-color: rgba(229,184,66,0.75); }
+    .pile-title { font-size: 12px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; }
+    .pile-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
+
+    /* Visual Playing Card — Grand format Poker avec illustration gouache */
+    .gcard {
+      width: 152px; min-height: 214px; border-radius: 13px; padding: 6px;
+      background: #f8f9fc; color: #131b2e; border: 2.5px solid #1a4d8c;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.85);
+      position: relative; text-align: center; overflow: hidden;
+      user-select: none; transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+    .gcard.clickable { cursor: pointer; }
+    .gcard.clickable:hover { transform: translateY(-7px) scale(1.02); box-shadow: 0 18px 32px rgba(0,0,0,0.55); }
+    .gcard.selected { box-shadow: 0 0 0 3px var(--gold), 0 16px 28px rgba(0,0,0,0.55); transform: translateY(-7px); }
+    .gcard.sm { width: 132px; min-height: 186px; padding: 5px; border-radius: 12px; }
+    .modal-cards .gcard { width: 162px; min-height: 228px; }
+    .modal-cards .gcard.sm { width: 136px; min-height: 192px; }
+
+    .gcard-head {
+      border-radius: 8px; padding: 5px 6px; color: #fff; font-weight: 800; font-size: 11px;
+      letter-spacing: 0.4px; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center; gap: 5px; position: relative;
+    }
+    .gcard.sm .gcard-head { font-size: 10px; padding: 4px 5px; }
+    .gcard-head-ico {
+      position: absolute; left: 5px; width: 15px; height: 15px;
+      display: flex; align-items: center; justify-content: center; opacity: 0.95;
+    }
+    .gcard-head-ico svg { width: 14px; height: 14px; }
+    .gcard-meta-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 2px;
+    }
+    .gcard-tag {
+      font-size: 8.5px; font-weight: 800; padding: 1.5px 5px; border-radius: 5px;
+      border: 1px solid currentColor; white-space: nowrap; flex-shrink: 0;
+    }
+    .gcard-sub {
+      font-size: 9.5px; font-style: italic; color: #3b4a62; line-height: 1.15;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: right;
+    }
+    .gcard.sm .gcard-sub { font-size: 8.5px; }
+
+    .gcard-art {
+      position: relative; width: 100%; height: 108px; border-radius: 8px; overflow: hidden;
+      border: 1.5px solid #1a4d8c; background: #0f1b38;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .gcard.sm .gcard-art { height: 92px; }
+    .modal-cards .gcard .gcard-art { height: 118px; }
+    .modal-cards .gcard.sm .gcard-art { height: 96px; }
+    .gcard-art img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .gcard-art-fallback { display: none; align-items: center; justify-content: center; width: 100%; height: 100%; }
+    .gcard-art.no-img img { display: none; }
+    .gcard-art.no-img .gcard-art-fallback { display: flex; }
+
+    .gcard-foot {
+      border-radius: 8px; padding: 5px 4px; font-size: 10px; font-weight: 800;
+      line-height: 1.22; color: #131b2e;
+    }
+    .gcard.sm .gcard-foot { font-size: 9px; padding: 4px 3px; }
+
+    .gcard-back {
+      width: 152px; min-height: 214px; border-radius: 13px; position: relative; overflow: hidden;
+      background-color: #0b132b; background-size: cover; background-position: center;
+      border: 2.5px solid var(--gold); color: var(--gold);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.48); text-align: center; padding: 8px 6px;
+    }
+    .gcard-back::before {
+      content: ""; position: absolute; inset: 4px; border-radius: 9px;
+      border: 1px solid rgba(229,184,66,0.55); pointer-events: none;
+    }
+    .gcard-back.sm { width: 132px; min-height: 186px; }
+    .gcard-back-band {
+      position: relative; z-index: 2; width: 100%; padding: 5px 6px; border-radius: 7px;
+      background: rgba(8, 14, 34, 0.84); border: 1px solid rgba(229,184,66,0.45);
+      backdrop-filter: blur(2px);
+    }
+    .gcard-back-logo {
+      font-size: 9px; font-weight: 900; letter-spacing: 2px; color: var(--gold); line-height: 1.1;
+    }
+    .gcard-back-lbl {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.5px; color: #eef4ff; line-height: 1.25;
+    }
+    .gcard-empty {
+      width: 152px; min-height: 214px; border-radius: 13px;
+      border: 2px dashed rgba(154,176,212,0.3); color: var(--muted);
+      display: flex; align-items: center; justify-content: center; font-size: 12.5px; padding: 8px;
+    }
+
+    /* 6-tab announcement indicator */
+    .ann-track {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%;
+    }
+    .ann-chip {
+      padding: 3px 4px; border-radius: 6px; font-size: 10px; font-weight: 700;
+      background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid transparent;
+    }
+    .ann-chip.lit { color: #fff; border-color: var(--gold); box-shadow: 0 0 8px rgba(229,184,66,0.45); }
+
+    /* Log panel */
+    .log-panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      padding: 12px; display: flex; flex-direction: column; max-height: 360px;
+    }
+    .log-panel h3 { margin: 0 0 8px; font-size: 13px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; }
+    .log-list {
+      overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 5px;
+      font-size: 12px; line-height: 1.35; padding-right: 4px;
+    }
+    .log-item { padding: 5px 8px; border-radius: 8px; background: rgba(9,16,36,0.55); border-left: 3px solid var(--border); }
+    .log-item.bluff { border-left-color: var(--gold); }
+    .log-item.alert { border-left-color: var(--red); }
+    .log-item.good  { border-left-color: var(--teal); }
+
+    /* Player dock */
+    .player-dock {
+      background: var(--panel); border: 2px solid var(--border); border-radius: 18px;
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .player-dock.your-turn { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(229,184,66,0.22); }
+    .action-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--bg2);
+      border: 1px solid var(--border);
+    }
+    .phase-msg { font-size: 13.5px; font-weight: 700; }
+    .hand-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; min-height: 136px; }
+    .duos-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(5, 9, 20, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+    }
+    .modal {
+      width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto;
+      background: var(--panel); border: 2px solid var(--gold); border-radius: 18px;
+      padding: 20px; box-shadow: 0 24px 70px rgba(0,0,0,0.65);
+    }
+    .modal h3 { margin: 0 0 6px; font-size: 20px; color: var(--gold); }
+    .modal p  { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+    .modal-cards { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 14px 0; }
+    .ann-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .score-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; }
+    .score-table th, .score-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .score-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .rules-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .rules-tab { padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--bg2); color: var(--muted); border: 1px solid var(--border); }
+    .rules-tab.active { background: var(--gold); color: #091024; border-color: var(--gold); }
+    .rules-box { background: rgba(9,16,36,0.58); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+    .rules-box h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--text); }
+    .rules-box strong { color: var(--text); }
+    .rules-box ul { margin: 6px 0 0; padding-left: 18px; }
+    .rules-box li { margin-bottom: 5px; }
+    .orbit-banner {
+      padding: 8px 12px; border-radius: 10px; background: rgba(217,72,65,0.22);
+      border: 1px solid var(--red); color: #ffd4d1; font-size: 13px; font-weight: 700; text-align: center;
+      margin-bottom: 10px;
+    }
+    .log-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; cursor: default;
+    }
+    .log-header h3 { margin: 0; }
+    .log-toggle-btn { display: none; }
+    .score-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+    /* ======================================================================
+       SYSTÈME MODULAIRE D'EXTENSIONS & CLÉS DE LICENCE
+       ====================================================================== */
+    .ext-panel {
+      margin: 18px 0 18px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(8, 15, 36, 0.72);
+      border: 1px solid rgba(229, 184, 66, 0.28);
+    }
+    .ext-header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+    }
+    .ext-header h3 {
+      margin: 0; font-size: 14px; font-weight: 800; color: var(--gold);
+      letter-spacing: 0.4px; text-transform: uppercase;
+    }
+    .ext-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 12px;
+    }
+    .ext-card {
+      position: relative;
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 10px 11px; border-radius: 11px;
+      background: rgba(20, 34, 72, 0.72);
+      border: 1.5px solid var(--border);
+      transition: border-color .15s, background .15s, opacity .15s;
+    }
+    .ext-card.locked { opacity: 0.84; background: rgba(14, 23, 50, 0.65); }
+    .ext-card.unlocked { border-color: rgba(27, 179, 152, 0.5); }
+    .ext-card.enabled {
+      border-color: var(--gold);
+      background: rgba(34, 52, 102, 0.85);
+      box-shadow: 0 0 0 1px rgba(229, 184, 66, 0.25);
+    }
+    .ext-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .ext-title { font-size: 13px; font-weight: 800; color: #fff; line-height: 1.25; }
+    .ext-sym {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 6px; font-size: 11px;
+      font-weight: 900; color: #fff; margin-right: 5px; flex-shrink: 0;
+    }
+    .ext-desc { font-size: 11.5px; color: var(--muted); line-height: 1.35; flex: 1; }
+    .ext-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; margin-top: 2px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07);
+    }
+    .ext-badge {
+      font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .ext-badge.b-lock { background: rgba(214,69,65,0.16); color: #ff9c96; border: 1px solid rgba(214,69,65,0.35); }
+    .ext-badge.b-ok   { background: rgba(27,179,152,0.18); color: #5ce6c8; border: 1px solid rgba(27,179,152,0.45); }
+    .ext-toggle {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; color: #fff; user-select: none;
+    }
+    .ext-toggle input { width: 16px; height: 16px; accent-color: var(--gold); cursor: pointer; }
+    .ext-info-btn {
+      font-size: 11px; font-weight: 700; color: var(--cyan); background: transparent;
+      padding: 2px 5px; border-radius: 6px; border: 1px solid rgba(45,180,204,0.3);
+    }
+    .ext-info-btn:hover { background: rgba(45,180,204,0.14); }
+    .lic-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch;
+      padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .lic-input {
+      flex: 1; min-width: 190px;
+      background: #0d193a; color: #fff; border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 9px 11px; font-family: ui-monospace, monospace;
+      font-size: 13px; letter-spacing: 0.7px; text-transform: uppercase;
+    }
+    .lic-input:focus { outline: none; border-color: var(--gold); }
+    .lic-msg {
+      margin-top: 8px; padding: 8px 10px; border-radius: 9px;
+      font-size: 12px; font-weight: 600; line-height: 1.35;
+    }
+    .lic-msg.ok  { background: rgba(27,179,152,0.16); border: 1px solid var(--teal); color: #7ef2d9; }
+    .lic-msg.err { background: rgba(214,69,65,0.16); border: 1px solid var(--red); color: #ffaaa5; }
+    .lic-foot {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 6px; margin-top: 8px; font-size: 11px; color: var(--muted);
+    }
+    .lic-reset {
+      background: transparent; color: var(--muted); font-size: 11px;
+      text-decoration: underline; padding: 2px 4px;
+    }
+    .lic-reset:hover { color: #ff9c96; }
+    .seg button.seg-locked { opacity: 0.55; border-style: dashed; }
+    .cmd-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: rgba(122, 69, 184, 0.25); border: 1px solid rgba(186, 138, 245, 0.5);
+      color: #dfc2ff;
+    }
+    .mission-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 6px; padding: 7px 10px; border-radius: 10px;
+      background: rgba(18, 110, 150, 0.16); border: 1px solid rgba(45, 180, 204, 0.4);
+      font-size: 12px;
+    }
+    .mission-bar.done {
+      background: rgba(27, 179, 152, 0.18); border-color: var(--teal);
+    }
+
+    /* ======================================================================
+       ERGONOMIE SMARTPHONE (<= 720px) — 1 pouce, zéro scroll inutile
+       ====================================================================== */
+    @media (max-width: 720px) {
+      .ext-grid { grid-template-columns: 1fr; gap: 8px; }
+      .lic-input { font-size: 16px; min-height: 44px; } /* évite le zoom auto iOS */
+      .ext-toggle input { width: 20px; height: 20px; }
+      .wrap { padding: 8px 8px calc(18px + env(safe-area-inset-bottom)); }
+      .lobby { margin: 8px auto; padding: 16px 14px; border-radius: 16px; }
+      .lobby h2 { font-size: 21px; }
+      select { font-size: 16px; padding: 11px 12px; } /* évite le zoom auto iOS */
+      .seg button { min-width: 92px; padding: 10px 6px; font-size: 12.5px; min-height: 46px; }
+
+      .topbar { padding: 8px 10px; gap: 6px; margin-bottom: 8px; border-radius: 12px; }
+      .brand { gap: 5px; flex-wrap: wrap; }
+      .brand h1 { font-size: 15px; }
+      .pill { padding: 3px 7px; font-size: 11px; gap: 4px; }
+      .btn { min-height: 40px; }
+      .btn-sm { padding: 7px 10px; font-size: 12px; min-height: 38px; }
+
+      .opponents { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; margin-bottom: 8px; }
+      .opp-card { padding: 7px 9px; border-radius: 11px; }
+      .opp-head { font-size: 12px; }
+      .opp-meta { font-size: 11px; gap: 4px; margin-top: 4px; }
+      .speech { font-size: 11px; padding: 4px 6px; margin-top: 4px; }
+
+      .table-grid { gap: 8px; margin-bottom: 8px; }
+      .center-board { padding: 8px; gap: 8px; border-radius: 14px; }
+      .planet-banner { padding: 7px 9px; gap: 4px; border-radius: 10px; }
+      .planet-banner .pname { font-size: 13px; }
+      .planet-banner .prule { font-size: 11.5px; line-height: 1.3; }
+
+      /* Garde les 3 piles CÔTE À CÔTE sur smartphone */
+      .piles-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px; }
+      .pile-slot {
+        padding: 6px 4px; gap: 5px; min-height: 170px; border-radius: 11px;
+      }
+      .pile-title { font-size: 10px; letter-spacing: 0.2px; }
+      .pile-actions { flex-direction: column; gap: 4px; }
+      .pile-actions .btn-sm {
+        width: 100%; padding: 7px 4px; font-size: 11px; min-height: 38px; line-height: 1.15;
+      }
+      .ann-track { grid-template-columns: repeat(2, 1fr); gap: 2px; }
+      .ann-chip { font-size: 8.5px; padding: 2px 2px; }
+      #sealed-info { font-size: 10px !important; line-height: 1.2; min-height: 14px !important; }
+
+      /* Cartes agrandies et illustrées sur le plateau mobile */
+      .planet-thumb { width: 38px; height: 38px; border-radius: 8px; }
+      .piles-row .gcard, .piles-row .gcard-back, .piles-row .gcard-empty {
+        width: 100%; max-width: 114px; min-height: 150px; padding: 4px; border-radius: 10px; border-width: 2px;
+      }
+      .piles-row .gcard-head { font-size: 8.5px; padding: 3px 3px; }
+      .piles-row .gcard-head-ico { display: none; }
+      .piles-row .gcard-meta-row { display: none; }
+      .piles-row .gcard-art { height: 84px; border-radius: 6px; }
+      .piles-row .gcard-foot { font-size: 8.5px; padding: 3px 2px; }
+      .piles-row .gcard-back { padding: 5px 4px; }
+      .piles-row .gcard-back-lbl { font-size: 9px; }
+
+      /* Journal repliable 1 ligne par défaut sur mobile */
+      .log-panel { padding: 8px 10px; border-radius: 12px; max-height: none; }
+      .log-header { margin-bottom: 0; cursor: pointer; }
+      .log-toggle-btn {
+        display: inline-flex; align-items: center; gap: 4px;
+        font-size: 11px; font-weight: 700; color: var(--cyan); background: transparent; padding: 2px 6px;
+      }
+      .log-panel.collapsed .log-list {
+        max-height: 32px; overflow: hidden; margin-top: 4px;
+      }
+      .log-panel.collapsed .log-item:nth-child(n+2) { display: none; }
+      .log-panel:not(.collapsed) .log-list {
+        max-height: 165px; margin-top: 6px;
+      }
+
+      /* Dock joueur + main en éventail scrollable au pouce (cartes agrandies 116x164) */
+      .player-dock { padding: 10px; gap: 8px; border-radius: 14px; }
+      .action-bar {
+        padding: 8px 9px; gap: 8px; flex-direction: column; align-items: stretch;
+        position: sticky; bottom: 0; z-index: 20;
+        background: rgba(15, 26, 56, 0.97);
+        backdrop-filter: blur(8px);
+        box-shadow: 0 -6px 20px rgba(0,0,0,0.45);
+      }
+      .phase-msg { font-size: 12.5px; width: 100%; }
+      #dock-buttons { width: 100%; }
+      #dock-buttons .btn-sm { flex: 1 1 auto; min-height: 42px; font-size: 12.5px; padding: 8px 10px; }
+
+      .hand-row {
+        flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x proximity; gap: 8px; min-height: 170px; padding: 6px 2px 8px;
+      }
+      .hand-row .gcard.sm {
+        flex: 0 0 116px; width: 116px; min-height: 164px; padding: 5px; scroll-snap-align: start;
+        touch-action: manipulation;
+      }
+      .hand-row .gcard.sm .gcard-head { font-size: 9px; }
+      .hand-row .gcard.sm .gcard-head-ico { display: none; }
+      .hand-row .gcard.sm .gcard-art { height: 84px; }
+      .modal-cards .gcard { width: 138px; min-height: 194px; }
+      .modal-cards .gcard .gcard-art { height: 96px; }
+
+      /* Modales style "bottom sheet" ergonomiques sur smartphone */
+      .modal-bg { align-items: flex-end; padding: 0; }
+      .modal {
+        max-width: 100%; max-height: 88dvh; border-radius: 20px 20px 0 0;
+        border-left: none; border-right: none; border-bottom: none;
+        padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+      }
+      .modal h3 { font-size: 17px; }
+      .modal p { font-size: 13px; margin-bottom: 10px; }
+      .modal-cards { gap: 8px; margin: 10px 0; }
+      .modal .btn { min-height: 44px; font-size: 13.5px; }
+      .ann-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .ann-grid .btn-sm { min-height: 44px; font-size: 13px; }
+      .score-table { font-size: 11.5px; min-width: 420px; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOBBY -->
+  <div id="lobby" class="lobby">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+      <span class="pill pill-gold">ASTROBLUFF v0.7</span>
+      <span class="pill pill-cyan">Prototype jouable</span>
+    </div>
+    <h2>Tester le jeu en solo contre l'IA</h2>
+    <p>Toutes les règles v0.7 sont intégrées : les 58 cartes illustrées, les 9 cartes Planète, le Sas ouvert &amp; Sas scellé (+2 pari / Contrôle ! +2/−2), le bonus Colonie autonome (+2), les 4 Duos tactiques (+3 pts) et la Dernière orbite (+2).</p>
+
+    <div class="opt-group">
+      <span class="opt-label">Nombre de joueurs</span>
+      <div class="seg" id="opt-np">
+        <button onclick="setOpt('np', 2)" data-v="2" class="active">2 joueurs<br><small style="font-weight:500;opacity:.8">Seuil 11 · Cible 46</small></button>
+        <button onclick="setOpt('np', 3)" data-v="3">3 joueurs<br><small style="font-weight:500;opacity:.8">Seuil 10 · Cible 38</small></button>
+        <button onclick="setOpt('np', 4)" data-v="4">4 joueurs<br><small style="font-weight:500;opacity:.8">Seuil 9 · Cible 32</small></button>
+        <button id="btn-np-5" onclick="selectConvoiNp(5)" data-v="5" class="seg-locked">🔒 5 joueurs<br><small style="font-weight:500;opacity:.8">Ext. Grand Convoi</small></button>
+        <button id="btn-np-6" onclick="selectConvoiNp(6)" data-v="6" class="seg-locked">🔒 6 joueurs<br><small style="font-weight:500;opacity:.8">Ext. Grand Convoi</small></button>
+      </div>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Planète de la manche 1</span>
+      <select id="opt-planet"></select>
+    </div>
+
+    <div id="opt-commander-wrap" class="opt-group hidden">
+      <span class="opt-label">❖ Votre Commandant (Extension 3)</span>
+      <select id="opt-commander"></select>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Vitesse des tours adverses</span>
+      <div class="seg" id="opt-speed">
+        <button onclick="setOpt('speed', 650)" data-v="650" class="active">Normale (lisible)</button>
+        <button onclick="setOpt('speed', 260)" data-v="260">Rapide</button>
+      </div>
+    </div>
+
+    <!-- SYSTÈME MODULAIRE D'EXTENSIONS -->
+    <div id="extensions-section" class="ext-panel">
+      <div class="ext-header">
+        <h3>Extensions modulaires</h3>
+        <span id="lic-count" class="pill" style="font-size:11px;padding:3px 9px;">0 / 4 débloquées</span>
+      </div>
+      <div id="ext-grid" class="ext-grid"></div>
+      <div class="lic-bar">
+        <input id="lic-key-input" type="text" class="lic-input" placeholder="Clé de licence : ASTRO-SEC1-XXXX-XXXX" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter') handleUnlockInput()">
+        <button id="lic-unlock-btn" onclick="handleUnlockInput()" class="btn btn-primary btn-sm">Débloquer</button>
+      </div>
+      <div id="lic-msg" class="lic-msg hidden"></div>
+      <div class="lic-foot">
+        <span>Les extensions débloquées sont mémorisées sur cet appareil (ou via lien QR <code>?unlock=CLÉ</code>).</span>
+        <button type="button" id="lic-reset-btn" onclick="resetLicenses()" class="lic-reset hidden">Reverrouiller les licences</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button onclick="startGame()" class="btn btn-primary" style="flex:2;min-width:200px;padding:13px;font-size:15px;">
+        Lancer la partie
+      </button>
+      <button onclick="openRulesDetailed('tour')" class="btn" style="flex:1;min-width:160px;padding:13px;font-size:14px;">
+        Règles complètes
+      </button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game" class="hidden">
+    <div class="topbar">
+      <div class="brand">
+        <h1>ASTROBLUFF</h1>
+        <span id="hud-round" class="pill pill-gold">Manche 1</span>
+        <span id="hud-target" class="pill">Objectif : 46 pts</span>
+        <span id="hud-seuil" class="pill pill-teal">Seuil garanti : 11 pts</span>
+        <span id="hud-exts" class="pill pill-cyan hidden"></span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="openRulesDetailed('tour')" class="btn btn-sm btn-cyan">Règles complètes</button>
+        <button onclick="backToLobby()" class="btn btn-sm">Nouvelle partie</button>
+      </div>
+    </div>
+
+    <div id="orbit-alert" class="orbit-banner hidden"></div>
+
+    <!-- Opponents -->
+    <div id="opponents" class="opponents"></div>
+
+    <!-- Center Tabletop + Log -->
+    <div class="table-grid">
+      <div class="center-board">
+        <!-- Active Planet -->
+        <div class="planet-banner">
+          <div class="planet-left">
+            <img id="ui-planet-img" class="planet-thumb" src="" alt="" onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src=artUrlAlt(this.dataset.file);}else{this.style.display='none';}">
+            <div>
+              <div>
+                <span class="pill pill-cyan" style="margin-right:6px;">PLANÈTE</span>
+                <span id="ui-planet-name" class="pname">AURORE IV</span>
+                <span id="ui-planet-biome" style="font-size:12px;color:var(--muted);margin-left:6px;">Monde tempéré</span>
+              </div>
+              <div id="ui-planet-rule" class="prule" style="margin-top:2px;">Règles standard.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Center Piles -->
+        <div class="piles-row">
+          <!-- Sas Ouvert -->
+          <div class="pile-slot open-slot">
+            <div class="pile-title" style="color:#4ce6c5;">Sas ouvert <span id="cnt-open" style="opacity:.75">(1)</span></div>
+            <div id="slot-open"></div>
+            <div class="pile-actions">
+              <button id="btn-take-open" onclick="humanTakeOpen()" class="btn btn-teal btn-sm" style="width:100%;">Récupérer (visible)</button>
+            </div>
+          </div>
+
+          <!-- Pioche -->
+          <div class="pile-slot deck-slot">
+            <div class="pile-title" style="color:var(--cyan);">Pioche <span id="cnt-deck" style="opacity:.75">(57)</span></div>
+            <div id="slot-deck"></div>
+            <div class="pile-actions">
+              <button id="btn-scan" onclick="humanScan()" class="btn btn-cyan btn-sm" style="width:100%;">Scanner 2 cartes</button>
+            </div>
+          </div>
+
+          <!-- Sas Scellé -->
+          <div class="pile-slot sealed-slot">
+            <div class="pile-title" style="color:var(--gold);">Sas scellé <span id="cnt-sealed" style="opacity:.75">(0)</span></div>
+            <div id="slot-sealed"></div>
+            <div id="sealed-info" style="font-size:11.5px;color:var(--muted);min-height:18px;">Vide</div>
+            <div class="ann-track" id="ann-track"></div>
+            <div class="pile-actions">
+              <button id="btn-contest" onclick="humanContest()" class="btn btn-red btn-sm" style="flex:1;">Contrôle !</button>
+              <button id="btn-take-sealed" onclick="humanTakeSealed()" class="btn btn-primary btn-sm" style="flex:1;">Parier (+2)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log -->
+      <aside id="log-panel" class="log-panel collapsed">
+        <div class="log-header" onclick="toggleMobileLog()">
+          <h3>Journal de bord</h3>
+          <button type="button" id="log-toggle-btn" class="log-toggle-btn">Voir tout ▾</button>
+        </div>
+        <div id="log-list" class="log-list"></div>
+      </aside>
+    </div>
+
+    <!-- Human Player Dock -->
+    <div id="player-dock" class="player-dock">
+      <div class="action-bar">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <span id="phase-msg" class="phase-msg">À votre tour : choisissez une action</span>
+          <span id="you-cumul" class="pill">Cumul : 0</span>
+          <span id="you-guar" class="pill pill-teal">Total garanti : 0</span>
+          <span id="you-bluff" class="pill pill-gold">Bluff : 0</span>
+          <span id="you-colony" class="pill hidden" style="border-color:var(--gold);color:var(--gold);">★ Colonie +2</span>
+          <span id="you-cmd" class="cmd-pill hidden"></span>
+        </div>
+        <div id="dock-buttons" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+
+      <div id="you-mission" class="mission-bar hidden"></div>
+
+      <div class="duos-bar">
+        <strong>Vos Duos posés :</strong>
+        <div id="you-duos" style="display:flex;flex-wrap:wrap;gap:6px;">Aucun</div>
+      </div>
+
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between;">
+          <span><strong>Votre main secrète</strong> (<span id="you-hand-cnt">0</span> cartes)</span>
+          <span id="hand-hint"></span>
+        </div>
+        <div id="you-hand" class="hand-row"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL CONTAINER -->
+<div id="modal-bg" class="modal-bg hidden">
+  <div id="modal" class="modal"></div>
+</div>
+
+<script>
+// ============================================================================
+// DONNÉES DU JEU & REGISTRE DES EXTENSIONS MODULAIRES
+// ============================================================================
+const FAM = {
+  Colon:         { col: '#1a4d8c', tint: '#dfe9f5', short: '0·1·3·6…', duo: false },
+  Habitat:       { col: '#0d7a69', tint: '#d7ede8', short: '2 pts dès 3', duo: false },
+  Minerai:       { col: '#a86e0c', tint: '#f5e8cc', short: '+1 · Colonie', duo: false },
+  Terraformeur:  { col: '#683091', tint: '#ebe0f5', short: '+1 · +4 maj.', duo: false },
+  Avarie:        { col: '#b02722', tint: '#f7ddda', short: '−2 en main', duo: false },
+  Propulseur:    { col: '#c95414', tint: '#fae2d2', short: 'Rejoue 1 tour', duo: true },
+  Sonde:         { col: '#126e96', tint: '#d7ecf5', short: 'Top 3 → 1', duo: true },
+  Grappin:       { col: '#3a4756', tint: '#dfe4ea', short: 'Fouille 1 sas', duo: true },
+  Abordage:      { col: '#8f1d5e', tint: '#f3dae9', short: 'Vole 1 carte', duo: true },
+  // Extension 2 : Contrebande & Sabotage
+  Leurre:        { col: '#c47910', tint: '#fbf0d9', short: 'Piège Contrôle +3', duo: false, ext: 'contrebande' },
+  Contrebandier: { col: '#0f5c7a', tint: '#d6ecf2', short: 'Échange Sas scellé', duo: true, ext: 'contrebande' },
+};
+const DUOS = ['Propulseur', 'Sonde', 'Grappin', 'Abordage', 'Contrebandier'];
+const COLONY_FAMS = ['Colon', 'Habitat', 'Minerai', 'Terraformeur'];
+const ANNOUNCE_LABS = ['Colon', 'Habitat', 'Minerai', 'Terraformeur', 'Duo', 'Avarie'];
+
+const FLAVOR = {
+  Colon: ['Pilote de navette','Botaniste orbital','Ingénieure coque','Médecin de bord','Géologue terrain','Astrophysicien','Mécanicienne sas','Commandante','Éclaireur polaire','Biologiste de bord','Officier radio'],
+  Habitat: ['Serre hydroponique','Dôme boréal','Station cratère','Biosphère corail','Observatoire','Base géothermique','Jardin suspendu','Dôme orbital','Avant-poste nord','Coupole solaire'],
+  Minerai: ['Quartz solaire','Ambre stellaire','Pyrite orbitale','Topaze brute','Cuivre natif','Ocre cristallin','Béryllium doré','Silice ambrée','Titane pur','Cobalt astral','Nickel pur','Iridium brut'],
+  Terraformeur: ["Générateur d'ozone",'Ensemenceur marin','Miroir orbital','Condenseur nuageux',"Fixateur d'azote",'Équilibreur thermique','Catalyseur vert','Bouclier magnétique'],
+  Avarie: ["Fuite d'oxygène",'Micro-météorites','Court-circuit','Brèche de coque','Panne de réacteur','Dépressurisation','Surchauffe pile','Capteur aveugle','Surtension sas','Givre moteur','Brouillage radar'],
+  Propulseur: ['Booster ionique','Postcombustion','Propulseur plasma','Impulsion grav.','Injecteur nitro','Tuyère vect.'],
+  Sonde: ['Sonde orbitale','Radar profond','Spectromètre','Balise éclaireur','Drone cartographe','Télescope relais','Sonde spectrale','Relais lidar'],
+  Grappin: ['Pince magnétique',"Treuil d'épave",'Bras articulé','Harpon de soute','Grappin lourd','Capture orbitale','Câble tracteur'],
+  Abordage: ['Navette corsaire','Module pirate','Intercepteur','Sas de force','Frégate rapide'],
+  Leurre: ['Balise fantôme','Conteneur factice','Émetteur leurre','Faux signal'],
+  Contrebandier: ['Cargo discret','Soute cachée','Passeur orbital','Navette noire'],
+};
+
+const DECK_DEF = [
+  ['Colon',8],['Habitat',7],['Minerai',9],['Terraformeur',6],['Avarie',8],
+  ['Propulseur',4],['Sonde',6],['Grappin',6],['Abordage',4]
+];
+const CONVOI_EXTRA_CARDS = [
+  ['Colon',3],['Habitat',3],['Minerai',3],['Terraformeur',2],['Avarie',3],
+  ['Propulseur',2],['Sonde',2],['Grappin',1],['Abordage',1]
+];
+
+const PLANETS = [
+  { id: 'aurore',   name: 'AURORE IV',       biome: 'Monde tempéré',      rule: 'Règles standard sans modificateur.' },
+  { id: 'thalassa', name: 'THALASSA',        biome: 'Monde océanique',    rule: 'Habitats dès 2 modules (2:4, 3:6, 4:8…).' },
+  { id: 'kepler',   name: 'KÉPLER-OR',       biome: 'Ceinture riche',     rule: 'Dès 3 Minerais en main, chacun vaut 2 points.' },
+  { id: 'cendre',   name: 'CENDRE ROUGE',    biome: 'Atmosphère toxique', rule: 'Majorité stricte des Terraformeurs = +6.' },
+  { id: 'voile',    name: 'NÉBULEUSE VOILE', biome: 'Secteur brouillé',   rule: 'Prime de pari sur le Sas scellé = +3 en Bluff.' },
+  { id: 'orion',    name: "ÉPAVE D'ORION",   biome: 'Cimetière orbital',  rule: '2 Duos différents = paire à 2 pts (sans effet). Paires identiques : 3 pts + effet.' },
+  { id: 'fosse',    name: 'FOSSE SOLAIRE',   biome: 'Tempête magnétique', rule: '3 Avaries ou plus en main s\'inversent et valent +3 pts chacune (au lieu de −2) !' },
+  { id: 'arche',    name: 'ARCHE NOUVELLE',  biome: 'Terre promise',      rule: 'Bonus Colonie autonome = +4 points.' },
+  { id: 'hyperion', name: 'HYPERION',        biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil garanti −1.' },
+];
+
+// Extension 1 : Secteurs Inconnus (6 Planètes + 6 Missions secrètes)
+const PLANETS_EXT1 = [
+  { id: 'eclipse',  ext: 'secteurs', name: 'ÉCLIPSE TOTALE',     biome: 'Système obscur ★',  rule: 'Scanner ne peut pas poser sur le Sas ouvert (tout va sur le Sas scellé). Prime de pari = +3.' },
+  { id: 'marche',   ext: 'secteurs', name: 'MARCHÉ NOIR',        biome: 'Station franche ★', rule: 'Tous les Duos valent +4 pts, mais chaque Avarie vaut −3 pts.' },
+  { id: 'gravite',  ext: 'secteurs', name: 'GRAVITÉ ZÉRO',       biome: 'Orbite libre ★',    rule: 'Chaque Colon vaut 2 points fixes (au lieu du barème progressif).' },
+  { id: 'miroir',   ext: 'secteurs', name: 'PLANÈTE MIROIR',     biome: 'Champ quantique ★', rule: 'Tous les gains et pertes de Bluff sont DOUBLÉS (×2) cette manche !' },
+  { id: 'fantome',  ext: 'secteurs', name: 'STATION FANTÔME',    biome: 'Zone abandonnée ★', rule: 'Pas de majorité Terraformeurs ; dès 2 Terraformeurs en main, chacun vaut 3 pts !' },
+  { id: 'cristal',  ext: 'secteurs', name: 'CEINTURE DE CRISTAL',biome: 'Anneau dense ★',    rule: 'Bonus Colonie autonome = +5 points, mais le seuil garanti augmente de +1.' },
+];
+
+const MISSIONS_EXT1 = [
+  { id: 'm_colon', name: 'Pionnier',     desc: 'Avoir ≥ 2 Colons en main',               pts: 3, check: p => p.hand.filter(c => c.fam === 'Colon').length >= 2 },
+  { id: 'm_hab',   name: 'Architecte',   desc: 'Avoir ≥ 2 Habitats en main',             pts: 3, check: p => p.hand.filter(c => c.fam === 'Habitat').length >= 2 },
+  { id: 'm_min',   name: 'Prospecteur',  desc: 'Avoir ≥ 2 Minerais en main',             pts: 3, check: p => p.hand.filter(c => c.fam === 'Minerai').length >= 2 },
+  { id: 'm_duo',   name: 'Tacticien',    desc: 'Poser ≥ 1 paire de Duos',                pts: 3, check: p => p.duos.length >= 1 },
+  { id: 'm_bluff', name: 'Manipulateur', desc: 'Terminer avec ≥ +4 en Bluff',            pts: 3, check: p => p.bluff >= 4 },
+  { id: 'm_clean', name: 'Soute propre', desc: '0 Avarie et ≥ 4 cartes en main',         pts: 3, check: p => !p.hand.some(c => c.fam === 'Avarie') && p.hand.length >= 4 },
+];
+
+// Extension 3 : Commandants asymétriques
+const COMMANDERS_EXT3 = [
+  { id: 'nova',  name: 'Cmdt Nova',     title: 'Piégeuse',    power: 'Vos « Piège ! » (Avarie cachée) rapportent +3 Bluff au lieu de +2.' },
+  { id: 'kael',  name: 'Amiral Kael',   title: 'Inspecteur',  power: 'Un « Contrôle ! » raté ne vous coûte que −1 Bluff au lieu de −2.' },
+  { id: 'lyra',  name: 'Ing. Lyra',     title: 'Bâtisseuse',  power: 'Vos Habitats s\'activent dès 2 modules (même hors Thalassa).' },
+  { id: 'vex',   name: 'Corsaire Vex',  title: 'Raider',      power: 'Toutes vos paires de Duos valent +1 pt supplémentaire (+4 pts, +5 Marché noir).' },
+  { id: 'soren', name: 'Mineur Soren',  title: 'Extracteur',  power: 'Dès 2 Minerais en main, bonus fixe de +2 pts (cumulable avec Képler-Or).' },
+  { id: 'aria',  name: 'Gouv. Aria',    title: 'Fondatrice',  power: 'Votre Colonie autonome s\'active dès 3 familles différentes sur 4.' },
+];
+
+const EXPANSIONS = [
+  {
+    id: 'secteurs', code: 'SEC1', symbol: '★', color: '#126e96', price: '7 €',
+    name: 'Secteurs Inconnus',
+    short: '6 nouvelles Planètes à twists radicaux + 6 Missions secrètes (+3 pts par manche).',
+    details: [
+      '<strong>6 nouvelles Planètes :</strong> Éclipse totale, Marché noir, Gravité zéro, Planète Miroir (Bluff ×2), Station Fantôme et Ceinture de Cristal.',
+      '<strong>Missions secrètes :</strong> chaque joueur reçoit 1 objectif secret au début de chaque manche (+3 pts en fin de manche si réussi).'
+    ]
+  },
+  {
+    id: 'contrebande', code: 'CONT', symbol: '⚡', color: '#b53864', price: '8 €',
+    name: 'Contrebande & Sabotage',
+    short: '+8 cartes : 4 Leurres (piègent un Contrôle ! pour +3 Bluff) et 4 Contrebandiers (Duo d\'échange).',
+    details: [
+      '<strong>Leurre (×4, 0 pt) :</strong> si un adversaire crie « Contrôle ! » dessus, le Leurre s\'active : il perd −2 Bluff et vous gagnez <strong>+3 Bluff</strong>, quelle que soit votre annonce !',
+      '<strong>Contrebandier (×4, Duo +3 pts) :</strong> échangez secrètement 1 carte de votre main avec le dessus du Sas scellé (sans prime ni piège), ou piochez 1 carte s\'il est vide.'
+    ]
+  },
+  {
+    id: 'commandants', code: 'CMDT', symbol: '❖', color: '#7a45b8', price: '8 €',
+    name: 'Commandants',
+    short: '6 personnages asymétriques avec 1 pouvoir permanent unique pour chaque joueur.',
+    details: [
+      'Choisissez votre Commandant (ou tirez-le au sort) parmi <strong>Nova, Kael, Lyra, Vex, Soren et Aria</strong>.',
+      'Chaque adversaire IA reçoit un Commandant distinct et adapte sa stratégie à son pouvoir.'
+    ]
+  },
+  {
+    id: 'convoi', code: 'CONV', symbol: '✦', color: '#d98a1c', price: '9 €',
+    name: 'Grand Convoi (5–6 Joueurs)',
+    short: 'Débloque les parties à 5 et 6 joueurs + 20 cartes de renfort + 2 nouveaux pilotes IA.',
+    details: [
+      '<strong>Modes 5 joueurs</strong> (Seuil 8 · Cible 28) et <strong>6 joueurs</strong> (Seuil 8 · Cible 26).',
+      '<strong>Paquet renforcé (+20 cartes)</strong> automatiquement ajouté à 5–6 joueurs pour garantir des manches fluides sans épuisement prématuré.'
+    ]
+  },
+];
+
+const ICONS = {
+  Colon: c => `<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="14" r="8" fill="#fff" stroke="${c}" stroke-width="2.4"/><ellipse cx="20" cy="14" rx="5.5" ry="4" fill="#0f2347"/><path d="M11 35 L12 24 C12 21 28 21 28 24 L29 35 Z" fill="${c}" opacity="0.28" stroke="${c}" stroke-width="2.2"/><circle cx="20" cy="28" r="2.2" fill="#e5b842"/></svg>`,
+  Habitat: c => `<svg viewBox="0 0 40 40" width="32" height="32"><path d="M6 28 C6 12 34 12 34 28 Z" fill="${c}" opacity="0.22" stroke="${c}" stroke-width="2.4"/><circle cx="15" cy="23" r="3.5" fill="#2b8a57"/><circle cx="22" cy="21" r="4.2" fill="#1e7348"/><rect x="5" y="27" width="30" height="3.5" rx="1.5" fill="${c}"/><line x1="11" y1="30" x2="8" y2="35" stroke="${c}" stroke-width="2.4"/><line x1="29" y1="30" x2="32" y2="35" stroke="${c}" stroke-width="2.4"/></svg>`,
+  Minerai: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="20,5 12,18 14,33 26,33 28,18" fill="#e5ad2d" stroke="#7a4c06" stroke-width="2"/><polygon points="20,5 12,18 14,33 20,29" fill="#f7d77e"/><polygon points="10,16 6,24 9,33 14,33" fill="#d68a24" stroke="#7a4c06" stroke-width="1.6"/><polygon points="30,17 34,25 31,33 26,33" fill="#c9781f" stroke="#7a4c06" stroke-width="1.6"/></svg>`,
+  Terraformeur: c => `<svg viewBox="0 0 40 40" width="32" height="32"><ellipse cx="20" cy="20" rx="16" ry="5" transform="rotate(-20 20 20)" fill="none" stroke="${c}" stroke-width="2.2" opacity="0.55"/><circle cx="20" cy="20" r="10.5" fill="${c}" opacity="0.35" stroke="${c}" stroke-width="2.2"/><path d="M12 18 Q18 12 24 17 Q21 23 13 21 Z" fill="#2c915b"/><path d="M18 26 Q23 23 27 25 Q25 29 19 28 Z" fill="#2c915b"/></svg>`,
+  Avarie: c => `<svg viewBox="0 0 40 40" width="32" height="32"><rect x="6" y="9" width="28" height="22" rx="3" fill="${c}" opacity="0.18" stroke="${c}" stroke-width="2.4"/><polyline points="22,10 17,18 23,23 18,30" fill="none" stroke="${c}" stroke-width="2.4"/><line x1="17" y1="18" x2="9" y2="20" stroke="${c}" stroke-width="2"/><circle cx="32" cy="11" r="2.2" fill="#e5b842"/></svg>`,
+  Propulseur: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="14,19 26,19 20,36" fill="#f5a623"/><polygon points="17,19 23,19 20,30" fill="#fff0a6"/><polygon points="15,7 25,7 29,20 11,20" fill="${c}" opacity="0.4" stroke="${c}" stroke-width="2.2"/><rect x="13" y="5" width="14" height="4" rx="1.5" fill="${c}"/></svg>`,
+  Sonde: c => `<svg viewBox="0 0 40 40" width="32" height="32"><rect x="5" y="21" width="9" height="7" fill="#245a9e" stroke="${c}" stroke-width="1.5"/><rect x="26" y="21" width="9" height="7" fill="#245a9e" stroke="${c}" stroke-width="1.5"/><rect x="16" y="18" width="8" height="14" rx="2" fill="${c}" opacity="0.45" stroke="${c}" stroke-width="2"/><path d="M11 16 C11 7 27 7 27 16 Z" transform="rotate(-18 19 14)" fill="${c}" opacity="0.25" stroke="${c}" stroke-width="2"/><path d="M26 8 A7 7 0 0 1 33 14" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`,
+  Grappin: c => `<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="7" r="3" fill="none" stroke="${c}" stroke-width="2.2"/><line x1="20" y1="10" x2="20" y2="20" stroke="${c}" stroke-width="3"/><rect x="14" y="18" width="12" height="5" rx="2" fill="${c}"/><polyline points="16,23 9,29 14,35" fill="none" stroke="${c}" stroke-width="2.6"/><polyline points="24,23 31,29 26,35" fill="none" stroke="${c}" stroke-width="2.6"/></svg>`,
+  Abordage: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="20,4 31,18 24,16 22,20 18,20 16,16 9,18" fill="${c}" opacity="0.45" stroke="${c}" stroke-width="2"/><polygon points="17,21 23,21 27,28 13,28" fill="${c}" opacity="0.22"/><rect x="13" y="28" width="14" height="8" rx="2" fill="${c}" opacity="0.28" stroke="${c}" stroke-width="2"/><circle cx="20" cy="32" r="1.8" fill="#e5b842"/></svg>`,
+  Leurre: c => `<svg viewBox="0 0 40 40" width="32" height="32"><polygon points="20,5 34,32 6,32" fill="${c}" opacity="0.24" stroke="${c}" stroke-width="2.4"/><line x1="20" y1="14" x2="20" y2="23" stroke="${c}" stroke-width="2.8" stroke-linecap="round"/><circle cx="20" cy="27.5" r="2" fill="${c}"/><path d="M9 12 A14 14 0 0 1 31 12" fill="none" stroke="#e5b842" stroke-width="1.8" stroke-dasharray="3 2"/></svg>`,
+  Contrebandier: c => `<svg viewBox="0 0 40 40" width="32" height="32"><rect x="6" y="12" width="28" height="16" rx="4" fill="${c}" opacity="0.25" stroke="${c}" stroke-width="2.2"/><path d="M12 16 L28 16 L24 12" fill="none" stroke="#e5b842" stroke-width="2.2" stroke-linecap="round"/><path d="M28 24 L12 24 L16 28" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+};
+
+// ============================================================================
+// MOTEUR DE LICENCES (CLÉS SIGNÉES HORS-LIGNE + LIEN QR + HOOK API OPTIONNEL)
+// ============================================================================
+const LICENSE_STORAGE_KEY = 'astrobluff_licenses_v1';
+const LICENSE_API_URL = ''; // Optionnel : URL d'une Netlify Function / API Gumroad / LemonSqueezy
+const KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const LICENSE_SALT = 'AB-LIC-2026-V1#ASTROBLUFF';
+
+function fnv1a32(str, seed = 0x811c9dc5) {
+  let h = seed >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function computeKeySig(pack, id) {
+  const msg = `${LICENSE_SALT}|${pack}|${id}`;
+  const h1 = fnv1a32(msg, 0x811c9dc5);
+  const h2 = fnv1a32(`${id}|${pack}|${LICENSE_SALT}`, (h1 ^ 0x9e3779b9) >>> 0);
+  const combined = (((h1 ^ (h2 >>> 7)) >>> 0) ^ ((h2 << 11) >>> 0)) >>> 0;
+  let sig = '';
+  let v = combined >>> 0;
+  for (let i = 0; i < 4; i++) {
+    sig += KEY_ALPHABET[v & 31];
+    v = ((v >>> 5) ^ ((h2 >>> (i * 4)) & 31)) >>> 0;
+  }
+  return sig;
+}
+
+function validateLicenseKey(rawKey) {
+  const clean = String(rawKey || '').trim().toUpperCase().replace(/\s+/g, '');
+  const m = clean.match(/^ASTRO-(SEC1|CONT|CMDT|CONV|FULL)-([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4})-([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4})$/);
+  if (!m) return { valid: false, error: 'Format invalide. Attendu : ASTRO-PACK-XXXX-XXXX' };
+  const [, pack, id, sig] = m;
+  const expected = computeKeySig(pack, id);
+  if (sig !== expected) return { valid: false, error: 'Signature de clé invalide ou corrompue.' };
+  const packMap = {
+    SEC1: ['secteurs'],
+    CONT: ['contrebande'],
+    CMDT: ['commandants'],
+    CONV: ['convoi'],
+    FULL: ['secteurs', 'contrebande', 'commandants', 'convoi'],
+  };
+  return { valid: true, key: clean, pack, packs: packMap[pack] };
+}
+
+let licenseState = { unlocked: [], enabled: [], keys: {} };
+
+function loadLicenses() {
+  try {
+    const raw = localStorage.getItem(LICENSE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.unlocked)) {
+        licenseState = {
+          unlocked: parsed.unlocked.filter(id => EXPANSIONS.some(e => e.id === id)),
+          enabled: Array.isArray(parsed.enabled) ? parsed.enabled.filter(id => parsed.unlocked.includes(id)) : [...parsed.unlocked],
+          keys: parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : {},
+        };
+      }
+    }
+  } catch (e) {}
+}
+
+function saveLicenses() {
+  try {
+    localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify(licenseState));
+  } catch (e) {}
+}
+
+function isUnlocked(extId) { return licenseState.unlocked.includes(extId); }
+function isEnabledInLobby(extId) { return isUnlocked(extId) && licenseState.enabled.includes(extId); }
+function extOn(extId) {
+  if (G && Array.isArray(G.activeExts)) return G.activeExts.includes(extId);
+  return isEnabledInLobby(extId);
+}
+
+function showLicMsg(text, ok = true) {
+  const el = document.getElementById('lic-msg');
+  if (!el) return;
+  el.textContent = text;
+  el.className = `lic-msg ${ok ? 'ok' : 'err'}`;
+}
+
+async function unlockLicenseKey(rawKey, silent = false) {
+  const res = validateLicenseKey(rawKey);
+  if (!res.valid) {
+    if (!silent) showLicMsg(res.error, false);
+    return res;
+  }
+  if (LICENSE_API_URL) {
+    try {
+      const resp = await fetch(LICENSE_API_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: res.key })
+      });
+      const data = await resp.json();
+      if (!data.valid) {
+        if (!silent) showLicMsg(data.error || 'Clé refusée par le serveur.', false);
+        return { valid: false, error: data.error || 'Refusée' };
+      }
+    } catch (e) {
+      if (!silent) showLicMsg('Serveur de licence injoignable, vérification locale impossible.', false);
+      return { valid: false, error: 'Réseau' };
+    }
+  }
+  const newly = [];
+  for (const eid of res.packs) {
+    if (!licenseState.unlocked.includes(eid)) {
+      licenseState.unlocked.push(eid);
+      newly.push(eid);
+    }
+    if (!licenseState.enabled.includes(eid)) licenseState.enabled.push(eid);
+    licenseState.keys[eid] = res.key;
+  }
+  saveLicenses();
+  refreshLobbyExtensions();
+  if (!silent) {
+    const names = res.packs.map(id => EXPANSIONS.find(e => e.id === id).name).join(', ');
+    if (res.pack === 'FULL') {
+      showLicMsg(`Season Pass activé ! Toutes les extensions sont débloquées et activées : ${names}.`, true);
+    } else if (newly.length) {
+      showLicMsg(`Extension débloquée et activée : ${names} !`, true);
+    } else {
+      showLicMsg(`Clé valide (${names} déjà débloquée — activée pour cette partie).`, true);
+    }
+  }
+  return { valid: true, packs: res.packs, newly };
+}
+
+function handleUnlockInput() {
+  const inp = document.getElementById('lic-key-input');
+  if (!inp) return;
+  const val = inp.value.trim();
+  if (!val) { showLicMsg('Saisissez une clé de licence (ex. ASTRO-SEC1-XXXX-XXXX).', false); return; }
+  unlockLicenseKey(val).then(r => { if (r.valid) inp.value = ''; });
+}
+
+function toggleExtension(extId, checked) {
+  if (!isUnlocked(extId)) return;
+  if (checked) {
+    if (!licenseState.enabled.includes(extId)) licenseState.enabled.push(extId);
+  } else {
+    licenseState.enabled = licenseState.enabled.filter(x => x !== extId);
+  }
+  saveLicenses();
+  refreshLobbyExtensions();
+}
+
+function resetLicenses() {
+  licenseState = { unlocked: [], enabled: [], keys: {} };
+  saveLicenses();
+  refreshLobbyExtensions();
+  showLicMsg('Toutes les licences ont été effacées sur cet appareil (mode verrouillé rétabli).', true);
+}
+
+function openExtensionDetails(extId) {
+  const ex = EXPANSIONS.find(e => e.id === extId);
+  if (!ex) return;
+  const unlocked = isUnlocked(extId);
+  showModal(`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+      <h3 style="margin:0;"><span class="ext-sym" style="background:${ex.color};">${ex.symbol}</span> ${ex.name}</h3>
+      <button onclick="closeModal()" class="btn btn-sm">Fermer ✕</button>
+    </div>
+    <p style="margin-bottom:8px;">
+      <span class="ext-badge ${unlocked ? 'b-ok' : 'b-lock'}">${unlocked ? '✅ Débloquée' : '🔒 Verrouillée'}</span>
+      <span class="pill" style="margin-left:6px;padding:2px 8px;font-size:11px;">Pack ${ex.code} · ${ex.price}</span>
+    </p>
+    <div class="rules-box">
+      <h4>Contenu de l'extension</h4>
+      <ul>${ex.details.map(d => `<li>${d}</li>`).join('')}</ul>
+    </div>
+    ${unlocked
+      ? `<p style="font-size:12px;color:#7ef2d9;">Clé enregistrée : <code>${licenseState.keys[extId] || 'Active'}</code></p>`
+      : `<p style="font-size:12px;color:var(--muted);">Saisissez une clé <code>ASTRO-${ex.code}-XXXX-XXXX</code> ou un Season Pass <code>ASTRO-FULL-XXXX-XXXX</code> dans le lobby pour débloquer cette extension.</p>`
+    }
+    <button onclick="closeModal()" class="btn btn-primary" style="width:100%;">Compris</button>
+  `);
+}
+
+function selectConvoiNp(n) {
+  if (!isEnabledInLobby('convoi')) {
+    showLicMsg(
+      isUnlocked('convoi')
+        ? 'Cochez « Activer » sur l\'extension Grand Convoi pour jouer à 5 ou 6 joueurs.'
+        : 'Le mode 5–6 joueurs nécessite l\'extension Grand Convoi (clé ASTRO-CONV-… ou ASTRO-FULL-…).',
+      false
+    );
+    return;
+  }
+  setOpt('np', n);
+}
+
+function checkUrlUnlock() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('unlock');
+    if (!raw) return;
+    const keys = raw.split(',').map(k => k.trim()).filter(Boolean);
+    const unlockedNames = [];
+    for (const k of keys) {
+      const r = validateLicenseKey(k);
+      if (r.valid) {
+        for (const eid of r.packs) {
+          if (!licenseState.unlocked.includes(eid)) licenseState.unlocked.push(eid);
+          if (!licenseState.enabled.includes(eid)) licenseState.enabled.push(eid);
+          licenseState.keys[eid] = r.key;
+          const nm = EXPANSIONS.find(e => e.id === eid).name;
+          if (!unlockedNames.includes(nm)) unlockedNames.push(nm);
+        }
+      }
+    }
+    if (unlockedNames.length) {
+      saveLicenses();
+      showLicMsg(`Déblocage automatique via lien : ${unlockedNames.join(', ')} !`, true);
+      try {
+        params.delete('unlock');
+        const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+        window.history.replaceState({}, '', cleanUrl);
+      } catch (e) {}
+    }
+  } catch (e) {}
+}
+
+// ============================================================================
+// ÉTAT DE LA PARTIE
+// ============================================================================
+let opts = { np: 2, planetChoice: 'random', speed: 650, commanderChoice: 'random' };
+let G = null; // Game state
+let aiTimer = null;
+
+function getActivePlanets() {
+  return extOn('secteurs') ? [...PLANETS, ...PLANETS_EXT1] : [...PLANETS];
+}
+
+function getCommander(cmdId) {
+  return COMMANDERS_EXT3.find(c => c.id === cmdId) || null;
+}
+
+function renderExtensionsLobby() {
+  const grid = document.getElementById('ext-grid');
+  if (!grid) return;
+  grid.innerHTML = EXPANSIONS.map(ex => {
+    const unlocked = isUnlocked(ex.id);
+    const enabled = isEnabledInLobby(ex.id);
+    return `
+      <div class="ext-card ${unlocked ? (enabled ? 'unlocked enabled' : 'unlocked') : 'locked'}">
+        <div class="ext-top">
+          <div class="ext-title"><span class="ext-sym" style="background:${ex.color};">${ex.symbol}</span>${ex.name}</div>
+          <button type="button" class="ext-info-btn" onclick="openExtensionDetails('${ex.id}')">Détails</button>
+        </div>
+        <div class="ext-desc">${ex.short}</div>
+        <div class="ext-foot">
+          ${unlocked
+            ? `<span class="ext-badge b-ok">✅ Débloquée</span>
+               <label class="ext-toggle"><input type="checkbox" ${enabled ? 'checked' : ''} onchange="toggleExtension('${ex.id}', this.checked)"> Activer</label>`
+            : `<span class="ext-badge b-lock">🔒 Verrouillée · ${ex.price}</span>
+               <span style="font-size:10.5px;color:var(--muted);font-family:monospace;">${ex.code}</span>`
+          }
+        </div>
+      </div>`;
+  }).join('');
+
+  const cnt = licenseState.unlocked.length;
+  const cntEl = document.getElementById('lic-count');
+  if (cntEl) cntEl.textContent = `${cnt} / ${EXPANSIONS.length} débloquée${cnt > 1 ? 's' : ''}`;
+  const rst = document.getElementById('lic-reset-btn');
+  if (rst) rst.classList.toggle('hidden', cnt === 0);
+}
+
+function refreshLobbyExtensions() {
+  renderExtensionsLobby();
+
+  // Met à jour la liste des planètes selon Extension 1
+  const sel = document.getElementById('opt-planet');
+  if (sel) {
+    const prev = sel.value || 'random';
+    const pool = isEnabledInLobby('secteurs') ? [...PLANETS, ...PLANETS_EXT1] : [...PLANETS];
+    sel.innerHTML =
+      `<option value="random">Aléatoire (paquet des ${pool.length} Planètes mélangé)</option>` +
+      `<option value="aurore_first">Aurore IV en manche 1 (découverte), puis aléatoire</option>` +
+      pool.map(p => `<option value="${p.id}">${p.ext ? '★ ' : ''}Tester : ${p.name} — ${p.rule}</option>`).join('');
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  }
+
+  // Met à jour le sélecteur de Commandant (Extension 3)
+  const cmdWrap = document.getElementById('opt-commander-wrap');
+  const cmdSel = document.getElementById('opt-commander');
+  if (cmdWrap && cmdSel) {
+    const showCmd = isEnabledInLobby('commandants');
+    cmdWrap.classList.toggle('hidden', !showCmd);
+    if (showCmd && !cmdSel.options.length) {
+      cmdSel.innerHTML =
+        `<option value="random">Aléatoire (tiré au sort parmi 6 Commandants)</option>` +
+        COMMANDERS_EXT3.map(c => `<option value="${c.id}">${c.name} (${c.title}) — ${c.power}</option>`).join('');
+    }
+  }
+
+  // Met à jour les boutons 5 & 6 joueurs (Extension 4)
+  const convoiActive = isEnabledInLobby('convoi');
+  const b5 = document.getElementById('btn-np-5');
+  const b6 = document.getElementById('btn-np-6');
+  if (b5 && b6) {
+    b5.classList.toggle('seg-locked', !convoiActive);
+    b6.classList.toggle('seg-locked', !convoiActive);
+    b5.innerHTML = convoiActive
+      ? `✦ 5 joueurs<br><small style="font-weight:500;opacity:.8">Seuil 8 · Cible 28</small>`
+      : `🔒 5 joueurs<br><small style="font-weight:500;opacity:.8">Ext. Grand Convoi</small>`;
+    b6.innerHTML = convoiActive
+      ? `✦ 6 joueurs<br><small style="font-weight:500;opacity:.8">Seuil 8 · Cible 26</small>`
+      : `🔒 6 joueurs<br><small style="font-weight:500;opacity:.8">Ext. Grand Convoi</small>`;
+    if (!convoiActive && opts.np >= 5) setOpt('np', 4);
+  }
+}
+
+function initLobby() {
+  loadLicenses();
+  checkUrlUnlock();
+  refreshLobbyExtensions();
+}
+
+function setOpt(key, val) {
+  opts[key] = val;
+  document.querySelectorAll(`#opt-${key} button`).forEach(b => {
+    b.classList.toggle('active', String(b.dataset.v) === String(val));
+  });
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function labOf(fam) { return DUOS.includes(fam) ? 'Duo' : fam; }
+
+function getPrimePari(planetId) {
+  return (planetId === 'voile' || planetId === 'eclipse') ? 3 : 2;
+}
+
+function addBluff(player, delta) {
+  const mult = (G && G.planet && G.planet.id === 'miroir') ? 2 : 1;
+  const applied = delta * mult;
+  player.bluff += applied;
+  return applied;
+}
+
+function makeDeck() {
+  const d = [];
+  let uid = 1;
+  const counts = {};
+  for (const [fam, cnt] of DECK_DEF) counts[fam] = cnt;
+  if (extOn('convoi') && G && G.np >= 5) {
+    for (const [fam, extra] of CONVOI_EXTRA_CARDS) counts[fam] = (counts[fam] || 0) + extra;
+  }
+  if (extOn('contrebande')) {
+    counts.Leurre = 4;
+    counts.Contrebandier = 4;
+  }
+  for (const [fam, cnt] of Object.entries(counts)) {
+    for (let i = 0; i < cnt; i++) {
+      const fl = FLAVOR[fam][i % FLAVOR[fam].length];
+      d.push({ id: uid++, fam, flavor: fl, num: `${i+1}/${cnt}` });
+    }
+  }
+  return shuffle(d);
+}
+
+function duoPoints(fam, planetId, cmdId = null) {
+  let pts = planetId === 'marche' ? 4 : 3;
+  if (cmdId === 'vex') pts += 1;
+  return pts;
+}
+
+function hasColony(hand, cmdId = null) {
+  const s = new Set(hand.map(c => c.fam));
+  const needed = cmdId === 'aria' ? 3 : 4;
+  return COLONY_FAMS.filter(f => s.has(f)).length >= needed;
+}
+
+function handBaseScore(hand, planetId, cmdId = null) {
+  const c = {};
+  for (const x of hand) c[x.fam] = (c[x.fam] || 0) + 1;
+  const nCol = c.Colon || 0;
+  const nHab = c.Habitat || 0;
+  const nMin = c.Minerai || 0;
+  const nTer = c.Terraformeur || 0;
+  const nAv  = c.Avarie || 0;
+  const habMin = (planetId === 'thalassa' || cmdId === 'lyra') ? 2 : 3;
+  const pCol = planetId === 'gravite' ? (nCol * 2) : (nCol * (nCol - 1) / 2);
+  const pHab = nHab >= habMin ? nHab * 2 : 0;
+  const pMinBase = (planetId === 'kepler' && nMin >= 3) ? nMin * 2 : nMin;
+  const pMin = pMinBase + (cmdId === 'soren' && nMin >= 2 ? 2 : 0);
+  const pTerBase = (planetId === 'fantome' && nTer >= 2) ? (nTer * 3) : nTer;
+  const pAv  = (planetId === 'fosse' && nAv >= 3) ? (nAv * 3) : (planetId === 'marche' ? (nAv * -3) : (nAv * -2));
+  const colBase = planetId === 'cristal' ? 5 : (planetId === 'arche' ? 4 : 2);
+  const pColony = hasColony(hand, cmdId) ? colBase : 0;
+  return { total: pCol + pHab + pMin + pTerBase + pAv + pColony, pCol, pHab, pMin, pTerBase, pAv, pColony };
+}
+
+function getThreshold(np, planetId) {
+  const base = { 2: 11, 3: 10, 4: 9, 5: 8, 6: 8 }[np] || 9;
+  if (planetId === 'hyperion') return base - 1;
+  if (planetId === 'cristal')  return base + 1;
+  return base;
+}
+
+function getTarget(np) { return { 2: 46, 3: 38, 4: 32, 5: 28, 6: 26 }[np] || 32; }
+
+function playerGuaranteed(p) {
+  const h = handBaseScore(p.hand, G.planet.id, p.commander).total;
+  const d = p.duos.reduce((acc, pair) => acc + pair.pts, 0);
+  return h + d + p.bluff;
+}
+
+function startGame() {
+  if (aiTimer) clearTimeout(aiTimer);
+  const activeExts = licenseState.enabled.filter(id => licenseState.unlocked.includes(id));
+  if (!activeExts.includes('convoi') && opts.np >= 5) opts.np = 4;
+  opts.planetChoice = document.getElementById('opt-planet').value;
+  const cmdSel = document.getElementById('opt-commander');
+  opts.commanderChoice = (activeExts.includes('commandants') && cmdSel) ? cmdSel.value : 'random';
+
+  const names = ['Vous', 'Cmdt Vega', 'Cap. Lyra', 'Ing. Orion', 'Pilote Zara', 'Méc. Atlas'].slice(0, opts.np);
+  const planetPool = activeExts.includes('secteurs') ? [...PLANETS, ...PLANETS_EXT1] : [...PLANETS];
+  let pOrder = shuffle(planetPool);
+  if (opts.planetChoice === 'aurore_first') {
+    const a = pOrder.find(p => p.id === 'aurore');
+    if (a) pOrder = [a, ...pOrder.filter(p => p.id !== 'aurore')];
+  } else if (opts.planetChoice !== 'random') {
+    const chosen = pOrder.find(p => p.id === opts.planetChoice);
+    if (chosen) pOrder = [chosen, ...pOrder.filter(p => p.id !== opts.planetChoice)];
+  }
+
+  // Attribution des Commandants (Extension 3)
+  let assignedCmds = new Array(opts.np).fill(null);
+  if (activeExts.includes('commandants')) {
+    let cmdPool = shuffle([...COMMANDERS_EXT3]);
+    if (opts.commanderChoice !== 'random') {
+      const picked = cmdPool.find(c => c.id === opts.commanderChoice);
+      if (picked) cmdPool = [picked, ...cmdPool.filter(c => c.id !== opts.commanderChoice)];
+    }
+    assignedCmds = names.map((_, idx) => cmdPool[idx % cmdPool.length].id);
+  }
+
+  G = {
+    np: opts.np,
+    target: getTarget(opts.np),
+    activeExts,
+    round: 0,
+    planetDeck: pOrder,
+    planet: null,
+    players: names.map((name, idx) => ({
+      id: idx, name, isHuman: idx === 0,
+      cumul: 0, landings: 0,
+      commander: assignedCmds[idx],
+      mission: null,
+      hand: [], duos: [], bluff: 0, speech: ''
+    })),
+    starter: 0,
+    log: [],
+  };
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  startRound();
+}
+
+function backToLobby() {
+  if (aiTimer) clearTimeout(aiTimer);
+  closeModal();
+  G = null;
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+  refreshLobbyExtensions();
+}
+
+function toggleMobileLog() {
+  const panel = document.getElementById('log-panel');
+  const btn = document.getElementById('log-toggle-btn');
+  if (!panel) return;
+  const collapsed = panel.classList.toggle('collapsed');
+  if (btn) btn.textContent = collapsed ? 'Voir tout ▾' : 'Réduire ▴';
+}
+
+function addLog(msg, cls = '') {
+  G.log.unshift({ msg, cls });
+  if (G.log.length > 60) G.log.pop();
+}
+
+function startRound() {
+  G.round++;
+  G.planet = G.planetDeck[(G.round - 1) % G.planetDeck.length];
+  G.deck = makeDeck();
+  G.sasOpen = [{ card: G.deck.pop(), faceUp: true }];
+  G.sasSealed = [];
+  const missionsPool = extOn('secteurs') ? shuffle([...MISSIONS_EXT1]) : [];
+  for (let i = 0; i < G.players.length; i++) {
+    const p = G.players[i];
+    p.hand = [];
+    p.duos = [];
+    p.bluff = (G.round === 1 && G.np >= 3) ? (p.id >= 4 ? 2 : (p.id >= 2 ? 1 : 0)) : 0;
+    p.speech = '';
+    p.mission = extOn('secteurs') ? missionsPool[i % missionsPool.length] : null;
+  }
+  G.cur = G.starter;
+  G.phase = 'action'; // 'action' | 'post' | 'round_over' | 'game_over'
+  G.contestedThisTurn = false;
+  G.blockedSealedThisTurn = false;
+  G.extraTurnUsed = false;
+  G.extraTurnQueued = false;
+  G.inOrbit = false;
+  G.orbitCaller = null;
+  G.orbitQueue = [];
+
+  addLog(`— Manche ${G.round} sur ${G.planet.name} (${G.planet.rule}) —`, 'good');
+  if (extOn('secteurs') && G.players[0].mission) {
+    addLog(`★ Mission secrète : ${G.players[0].mission.name} (${G.players[0].mission.desc} → +${G.players[0].mission.pts} pts).`, 'bluff');
+  }
+  if (G.round === 1 && G.np >= 3) {
+    const p1 = G.players.slice(2, 4).map(p => p.name).join(', ');
+    const p2 = G.players.slice(4).map(p => p.name).join(', ');
+    addLog(p2
+      ? `Compensation manche 1 : ${p1} (+1 Bluff) · ${p2} (+2 Bluff).`
+      : `Compensation manche 1 : ${p1} commence(nt) avec +1 en Bluff.`, 'bluff');
+  }
+  addLog(`${G.players[G.cur].name} commence la manche.`, '');
+  render();
+  if (!G.players[G.cur].isHuman) scheduleAI();
+}
+
+// ============================================================================
+// RENDU VISUEL (CARTES GOUACHE GRAND FORMAT)
+// ============================================================================
+const ART_PRIMARY = /\/03-web\/(fr|en)\/[^/]*$/.test(window.location.pathname || '') ? '../../assets/web/' : (/\/(fr|en)\/[^/]*$/.test(window.location.pathname || '') ? '../assets/web/' : 'assets/web/');
+const ART_ALT = ART_PRIMARY === 'assets/web/' ? '../../assets/web/' : 'assets/web/';
+function artUrl(file) { return ART_PRIMARY + file; }
+function artUrlAlt(file) { return ART_ALT + file; }
+
+const FAM_ART = {
+  Colon: 'art_colon.jpg', Habitat: 'art_habitat.jpg', Minerai: 'art_minerai.jpg',
+  Terraformeur: 'art_terraformeur.jpg', Avarie: 'art_avarie.jpg', Propulseur: 'art_propulseur.jpg',
+  Sonde: 'art_sonde.jpg', Grappin: 'art_grappin.jpg', Abordage: 'art_abordage.jpg',
+  Leurre: 'art_leurre.jpg', Contrebandier: 'art_contrebandier.jpg',
+};
+const FAM_TAG = {
+  Colon: '0·1·3·6', Habitat: '3+ · 2pt', Minerai: '+1 pt', Terraformeur: '+1 / +4',
+  Avarie: '−2 pts', Propulseur: 'DUO ×2', Sonde: 'DUO ×2', Grappin: 'DUO ×2',
+  Abordage: 'DUO ×2', Leurre: 'PIÈGE +3', Contrebandier: 'DUO ×2',
+};
+
+function renderCardHTML(card, { clickable = false, sm = false, onclick = '', selected = false } = {}) {
+  const f = FAM[card.fam];
+  const cls = `gcard${sm ? ' sm' : ''}${clickable ? ' clickable' : ''}${selected ? ' selected' : ''}`;
+  const humanCmd = (G && G.players && G.players[0]) ? G.players[0].commander : null;
+  const pts = G && G.planet ? duoPoints(card.fam, G.planet.id, humanCmd) : 3;
+  const sub = f.duo ? `DUO +${pts} · ${f.short}` : f.short;
+  const artFile = FAM_ART[card.fam] || 'art_colon.jpg';
+  const tag = FAM_TAG[card.fam] || '';
+  return `
+    <div class="${cls}" style="border-color:${f.col};" ${onclick ? `onclick="${onclick}"` : ''}>
+      <div class="gcard-head" style="background:${f.col};">
+        <span class="gcard-head-ico">${ICONS[card.fam]('#ffffff')}</span>
+        <span>${card.fam}</span>
+      </div>
+      <div class="gcard-meta-row">
+        <span class="gcard-tag" style="background:${f.tint};color:${f.col};border-color:${f.col};">${tag}</span>
+        <span class="gcard-sub">${card.flavor}</span>
+      </div>
+      <div class="gcard-art" style="border-color:${f.col};">
+        <img src="${artUrl(artFile)}" alt="${card.fam}" loading="lazy"
+             onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src=artUrlAlt('${artFile}');}else{this.parentElement.classList.add('no-img');}">
+        <div class="gcard-art-fallback" style="background:${f.tint};">${ICONS[card.fam](f.col)}</div>
+      </div>
+      <div class="gcard-foot" style="background:${f.tint};color:${f.col};">${sub}</div>
+    </div>`;
+}
+
+function renderBackHTML(label = 'ASTRO<br>BLUFF', sm = false) {
+  const backUrl = artUrl('art_back.jpg');
+  return `
+    <div class="gcard-back${sm ? ' sm' : ''}" style="background-image:url('${backUrl}'), url('${artUrlAlt('art_back.jpg')}'), radial-gradient(circle at 50% 50%, #1d356b, #0b132b 75%);">
+      <div class="gcard-back-band"><div class="gcard-back-logo">ASTRO BLUFF</div></div>
+      <div class="gcard-back-band"><div class="gcard-back-lbl">${label}</div></div>
+    </div>`;
+}
+
+function sortHand(hand) {
+  const order = ['Colon','Habitat','Minerai','Terraformeur','Propulseur','Sonde','Grappin','Abordage','Contrebandier','Leurre','Avarie'];
+  hand.sort((a, b) => order.indexOf(a.fam) - order.indexOf(b.fam) || a.id - b.id);
+}
+
+function render() {
+  const th = getThreshold(G.np, G.planet.id);
+  document.getElementById('hud-round').textContent = `Manche ${G.round}`;
+  document.getElementById('hud-target').textContent = `Objectif : ${G.target} pts`;
+  document.getElementById('hud-seuil').textContent = `Seuil garanti : ${th} pts`;
+
+  const extsHud = document.getElementById('hud-exts');
+  if (extsHud) {
+    if (G.activeExts && G.activeExts.length) {
+      const syms = G.activeExts.map(id => EXPANSIONS.find(e => e.id === id)?.symbol || '').join(' ');
+      extsHud.textContent = `Ext. ${syms}`;
+      extsHud.classList.remove('hidden');
+    } else {
+      extsHud.classList.add('hidden');
+    }
+  }
+
+  document.getElementById('ui-planet-name').textContent = G.planet.name;
+  document.getElementById('ui-planet-biome').textContent = `· ${G.planet.biome}`;
+  document.getElementById('ui-planet-rule').textContent = G.planet.rule;
+  const pImg = document.getElementById('ui-planet-img');
+  if (pImg) {
+    const pFile = `planet_${G.planet.id}.jpg`;
+    pImg.style.display = '';
+    pImg.dataset.alt = '';
+    pImg.dataset.file = pFile;
+    pImg.src = artUrl(pFile);
+    pImg.alt = G.planet.name;
+  }
+
+  const orb = document.getElementById('orbit-alert');
+  if (G.inOrbit) {
+    orb.classList.remove('hidden');
+    orb.textContent = `DERNIÈRE ORBITE lancée par ${G.players[G.orbitCaller].name} ! Chaque autre joueur joue un dernier tour.`;
+  } else {
+    orb.classList.add('hidden');
+  }
+
+  // Opponents
+  const oppsEl = document.getElementById('opponents');
+  oppsEl.innerHTML = G.players.slice(1).map(p => {
+    const isCur = G.cur === p.id && G.phase !== 'round_over' && G.phase !== 'game_over';
+    const duosHTML = p.duos.length
+      ? p.duos.map(d => `<span class="mini-chip" style="background:${FAM[d.fam].col};">${d.fam} (+${d.pts})</span>`).join('')
+      : `<span style="font-size:11px;color:var(--muted);">Aucun duo posé</span>`;
+    const cmd = getCommander(p.commander);
+    return `
+      <div class="opp-card${isCur ? ' active-turn' : ''}">
+        <div class="opp-head">
+          <span>${p.name} ${isCur ? '<span style="color:var(--gold);">● Tour</span>' : ''}</span>
+          <span class="pill" style="padding:2px 8px;font-size:11px;">Cumul : ${p.cumul}</span>
+        </div>
+        ${cmd ? `<div style="margin-top:4px;"><span class="cmd-pill" title="${cmd.power}">❖ ${cmd.name} · ${cmd.title}</span></div>` : ''}
+        <div class="opp-meta">
+          <span>Main : <strong>${p.hand.length}</strong> carte(s)</span>
+          <span>·</span>
+          <span>Bluff manche : <strong style="color:${p.bluff<0?'#ff8b85':'var(--gold)'}">${p.bluff>=0?'+'+p.bluff:p.bluff}</strong></span>
+        </div>
+        <div class="opp-duos">${duosHTML}</div>
+        ${p.speech ? `<div class="speech">${p.speech}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  // Center Piles
+  const yourTurnAction = G.cur === 0 && G.phase === 'action';
+  document.getElementById('cnt-open').textContent = `(${G.sasOpen.length})`;
+  const topOpen = G.sasOpen[G.sasOpen.length - 1];
+  document.getElementById('slot-open').innerHTML = topOpen
+    ? renderCardHTML(topOpen.card, { clickable: yourTurnAction, onclick: yourTurnAction ? 'humanTakeOpen()' : '' })
+    : `<div class="gcard-empty">Vide</div>`;
+  document.getElementById('btn-take-open').disabled = !(yourTurnAction && topOpen);
+
+  document.getElementById('cnt-deck').textContent = `(${G.deck.length})`;
+  document.getElementById('slot-deck').innerHTML = G.deck.length > 0
+    ? `<div class="${yourTurnAction && G.deck.length >= 2 ? 'clickable' : ''}" ${yourTurnAction && G.deck.length >= 2 ? 'onclick="humanScan()"' : ''}>${renderBackHTML(`PIOCHE<br>${G.deck.length} CARTES`)}</div>`
+    : `<div class="gcard-empty">Épuisée</div>`;
+  document.getElementById('btn-scan').disabled = !(yourTurnAction && G.deck.length >= 2);
+
+  document.getElementById('cnt-sealed').textContent = `(${G.sasSealed.length})`;
+  const topSealed = G.sasSealed[G.sasSealed.length - 1];
+  const slotSealed = document.getElementById('slot-sealed');
+  const sInfo = document.getElementById('sealed-info');
+  if (!topSealed) {
+    slotSealed.innerHTML = `<div class="gcard-empty">Vide</div>`;
+    sInfo.textContent = 'Aucune carte scellée';
+  } else if (topSealed.faceUp) {
+    slotSealed.innerHTML = renderCardHTML(topSealed.card);
+    sInfo.innerHTML = `Révélée par Contrôle !${G.blockedSealedThisTurn ? ' <span style="color:#ff9c96;">(bloqué ce tour)</span>' : ''}`;
+  } else {
+    slotSealed.innerHTML = renderBackHTML(topSealed.annLab ? `SCELLÉ<br>« ${topSealed.annLab.toUpperCase()} »` : 'FACE CACHÉE<br>(sans annonce)');
+    sInfo.innerHTML = topSealed.annLab
+      ? `Annonce : <strong style="color:var(--gold);">« ${topSealed.annLab} »</strong> par ${G.players[topSealed.annBy].name}`
+      : `Ancienne carte découverte (pas d'annonce active)`;
+  }
+
+  // Announcement 6-tab track
+  const activeAnn = (topSealed && !topSealed.faceUp) ? topSealed.annLab : null;
+  document.getElementById('ann-track').innerHTML = ANNOUNCE_LABS.map(l => {
+    const lit = activeAnn === l;
+    const bg = lit ? (FAM[l] ? FAM[l].col : '#126e96') : '';
+    return `<div class="ann-chip${lit ? ' lit' : ''}" ${lit ? `style="background:${bg};"` : ''}>${l === 'Terraformeur' ? 'Terra.' : l}</div>`;
+  }).join('');
+
+  const canContest = yourTurnAction && !G.contestedThisTurn && topSealed && !topSealed.faceUp && topSealed.annLab && topSealed.annBy !== 0;
+  const canTakeSealed = yourTurnAction && topSealed && !G.blockedSealedThisTurn;
+  const primePari = getPrimePari(G.planet.id) * (G.planet.id === 'miroir' ? 2 : 1);
+  const willGetPrime = topSealed && !topSealed.faceUp && topSealed.annLab && topSealed.annBy !== 0;
+
+  document.getElementById('btn-contest').disabled = !canContest;
+  const btnTS = document.getElementById('btn-take-sealed');
+  btnTS.disabled = !canTakeSealed;
+  btnTS.textContent = !topSealed ? 'Sas vide' : (topSealed.faceUp ? 'Récupérer' : (willGetPrime ? `Parier (+${primePari})` : 'Prendre'));
+
+  // Log
+  document.getElementById('log-list').innerHTML = G.log.map(it => `<div class="log-item ${it.cls}">${it.msg}</div>`).join('');
+
+  // Human Dock
+  const you = G.players[0];
+  sortHand(you.hand);
+  const guar = playerGuaranteed(you);
+  const dock = document.getElementById('player-dock');
+  dock.classList.toggle('your-turn', G.cur === 0 && (G.phase === 'action' || G.phase === 'post'));
+
+  document.getElementById('you-cumul').textContent = `Cumul : ${you.cumul}`;
+  document.getElementById('you-guar').textContent = `Total garanti : ${guar} / ${th}`;
+  document.getElementById('you-bluff').textContent = `Bluff : ${you.bluff >= 0 ? '+' + you.bluff : you.bluff}`;
+  const colBadge = document.getElementById('you-colony');
+  if (hasColony(you.hand)) {
+    const hbYou = handBaseScore(you.hand, G.planet.id, you.commander);
+    colBadge.classList.remove('hidden');
+    colBadge.textContent = `★ Colonie +${hbYou.pColony}`;
+  } else {
+    colBadge.classList.add('hidden');
+  }
+
+  // Commandant humain (Ext 3)
+  const youCmdEl = document.getElementById('you-cmd');
+  const myCmd = getCommander(you.commander);
+  if (youCmdEl) {
+    if (myCmd) {
+      youCmdEl.classList.remove('hidden');
+      youCmdEl.textContent = `❖ ${myCmd.name} : ${myCmd.power}`;
+    } else {
+      youCmdEl.classList.add('hidden');
+    }
+  }
+
+  // Mission secrète humaine (Ext 1)
+  const misEl = document.getElementById('you-mission');
+  if (misEl) {
+    if (extOn('secteurs') && you.mission) {
+      const done = you.mission.check(you);
+      misEl.classList.remove('hidden');
+      misEl.classList.toggle('done', done);
+      misEl.innerHTML = `
+        <span><strong>★ Mission secrète — ${you.mission.name} :</strong> ${you.mission.desc}</span>
+        <span class="pill ${done ? 'pill-teal' : 'pill-gold'}" style="padding:2px 8px;font-size:11px;">${done ? `✓ Accomplie (+${you.mission.pts} pts)` : `+${you.mission.pts} pts à la révélation`}</span>
+      `;
+    } else {
+      misEl.classList.add('hidden');
+    }
+  }
+
+  document.getElementById('you-duos').innerHTML = you.duos.length
+    ? you.duos.map(d => `<span class="mini-chip" style="background:${FAM[d.fam].col};">${d.fam} (+${d.pts} pts)</span>`).join('')
+    : `<span>Aucun</span>`;
+  document.getElementById('you-hand-cnt').textContent = you.hand.length;
+
+  // Phase message & buttons
+  const pm = document.getElementById('phase-msg');
+  const db = document.getElementById('dock-buttons');
+  const hh = document.getElementById('hand-hint');
+  db.innerHTML = '';
+  hh.textContent = '';
+
+  if (G.cur !== 0 && G.phase !== 'round_over' && G.phase !== 'game_over') {
+    pm.textContent = `Tour de ${G.players[G.cur].name}…`;
+  } else if (G.phase === 'action') {
+    pm.textContent = canContest
+      ? 'Votre tour : « Contrôle ! » possible, ou choisissez 1 action'
+      : 'Votre tour : choisissez 1 action (Récupérer, Scanner ou Larguer)';
+    if (you.hand.length > 0) {
+      db.innerHTML += `<button onclick="openLarguerModal()" class="btn btn-red btn-sm">Larguer 1 carte</button>`;
+    }
+    if (G.inOrbit && G.deck.length < 2 && !topOpen && !topSealed && you.hand.length === 0) {
+      db.innerHTML += `<button onclick="finishActionPhase()" class="btn btn-sm">Passer (aucun coup)</button>`;
+    }
+  } else if (G.phase === 'post') {
+    pm.textContent = 'Phase 2 : jouez vos paires de Duos (facultatif) ou terminez votre tour';
+    // Playable duo pairs
+    const counts = {};
+    for (const c of you.hand) counts[c.fam] = (counts[c.fam] || 0) + 1;
+    for (const dk of DUOS) {
+      if ((counts[dk] || 0) >= 2) {
+        const pts = duoPoints(dk, G.planet.id, you.commander);
+        db.innerHTML += `<button onclick="humanPlayDuo('${dk}')" class="btn btn-sm" style="background:${FAM[dk].col};color:#fff;border-color:var(--gold);">Jouer Duo ${dk} (+${pts})</button>`;
+      }
+    }
+    if (G.planet.id === 'orion') {
+      const availDuos = you.hand.filter(c => DUOS.includes(c.fam));
+      if (availDuos.length >= 2) {
+        db.innerHTML += `<button onclick="humanPlayScrapDuo()" class="btn btn-sm" style="background:#3a4756;color:#fff;border-color:var(--cyan);">Duo de récup' (+2 pts)</button>`;
+      }
+    }
+    if (!G.inOrbit && guar >= th) {
+      db.innerHTML += `<button onclick="humanLand('pose')" class="btn btn-teal btn-sm">« Je me pose ! »</button>`;
+      db.innerHTML += `<button onclick="humanLand('orbite')" class="btn btn-primary btn-sm">« Dernière orbite ! »</button>`;
+    }
+    if (G.extraTurnQueued) {
+      db.innerHTML += `<button onclick="humanEndTurn()" class="btn btn-cyan btn-sm">Rejouer (Propulseur) →</button>`;
+    } else {
+      db.innerHTML += `<button onclick="humanEndTurn()" class="btn btn-sm">Fin du tour →</button>`;
+    }
+  }
+
+  // Render hand cards
+  document.getElementById('you-hand').innerHTML = you.hand.length
+    ? you.hand.map(c => renderCardHTML(c, { sm: true })).join('')
+    : `<div style="color:var(--muted);font-size:13px;padding:18px 4px;">Votre soute est vide — piochez ou récupérez une carte pour démarrer !</div>`;
+}
+
+// ============================================================================
+// ACTIONS DU JOUEUR HUMAIN
+// ============================================================================
+function sealCard(card, annLab, byId) {
+  // Toute carte recouverte perd définitivement son annonce
+  if (G.sasSealed.length > 0) {
+    const prev = G.sasSealed[G.sasSealed.length - 1];
+    prev.annLab = null;
+    prev.annBy = null;
+  }
+  G.sasSealed.push({ card, faceUp: false, annLab, annBy: byId });
+}
+
+function humanContest() {
+  const top = G.sasSealed[G.sasSealed.length - 1];
+  if (!top || top.faceUp || !top.annLab || top.annBy === 0 || G.contestedThisTurn) return;
+  G.contestedThisTurn = true;
+  top.faceUp = true;
+  const annBy = top.annBy;
+  const annLab = top.annLab;
+  top.annLab = null;
+  top.annBy = null;
+  const you = G.players[0];
+  const poser = G.players[annBy];
+
+  // Extension 2 : Leurre déclenché par Contrôle !
+  if (top.card.fam === 'Leurre') {
+    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
+    const gain = addBluff(poser, 3);
+    G.blockedSealedThisTurn = true;
+    addLog(`⚡ LEURRE ACTIVÉ ! Votre Contrôle sur « ${annLab} » tombe dans le piège : Vous ${pen}, ${poser.name} +${gain}. Carte bloquée ce tour.`, 'alert');
+    showModal(`
+      <h3>⚡ LEURRE ACTIVÉ !</h3>
+      <p>${poser.name} avait glissé un <strong>Leurre</strong> sous l'annonce « ${annLab} » pour piéger votre Contrôle !</p>
+      <div class="modal-cards">${renderCardHTML(top.card)}</div>
+      <p style="text-align:center;"><strong style="color:#ff9c96;">Vous : ${pen} en Bluff</strong> &nbsp;·&nbsp; <strong style="color:var(--gold);">${poser.name} : +${gain} en Bluff</strong><br>
+      <small>Vous jouez votre action normalement, mais cette carte est bloquée ce tour-ci.</small></p>
+      <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer mon tour</button>
+    `);
+    render();
+    return;
+  }
+
+  const vrai = annLab === labOf(top.card.fam);
+  if (vrai) {
+    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
+    const gain = addBluff(poser, 1);
+    G.blockedSealedThisTurn = true;
+    addLog(`CONTRÔLE ! « ${annLab} » était VRAI (${top.card.fam}) : Vous ${pen}, ${poser.name} +${gain}. Carte bloquée ce tour.`, 'alert');
+    showModal(`
+      <h3>« Contrôle ! » — Annonce VRAIE</h3>
+      <p>${poser.name} avait annoncé <strong>« ${annLab} »</strong> et disait la vérité !</p>
+      <div class="modal-cards">${renderCardHTML(top.card)}</div>
+      <p style="text-align:center;"><strong style="color:#ff9c96;">Vous : ${pen} en Bluff</strong> &nbsp;·&nbsp; <strong style="color:var(--gold);">${poser.name} : +${gain} en Bluff</strong><br>
+      <small>Vous jouez votre action normalement, mais vous ne pouvez pas récupérer cette carte ce tour-ci.</small></p>
+      <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer mon tour</button>
+    `);
+  } else {
+    const gain = addBluff(you, 2);
+    const pen = addBluff(poser, -2);
+    addLog(`CONTRÔLE ! « ${annLab} » était FAUX (c'était ${top.card.fam}) : Vous +${gain}, ${poser.name} ${pen} !`, 'good');
+    showModal(`
+      <h3>« Contrôle ! » — Mensonge démasqué !</h3>
+      <p>${poser.name} avait annoncé <strong>« ${annLab} »</strong>, mais c'était <strong>${top.card.fam}</strong> !</p>
+      <div class="modal-cards">${renderCardHTML(top.card)}</div>
+      <p style="text-align:center;"><strong style="color:#5ce6c8;">Vous : +${gain} en Bluff</strong> &nbsp;·&nbsp; <strong style="color:#ff9c96;">${poser.name} : ${pen} en Bluff</strong><br>
+      <small>Vous pouvez maintenant jouer votre tour (et même récupérer cette carte révélée si elle vous plaît).</small></p>
+      <button onclick="closeModal(); render();" class="btn btn-teal" style="width:100%;">Super ! Continuer mon tour</button>
+    `);
+  }
+  render();
+}
+
+function humanTakeOpen() {
+  if (G.cur !== 0 || G.phase !== 'action' || G.sasOpen.length === 0) return;
+  const item = G.sasOpen.pop();
+  G.players[0].hand.push(item.card);
+  addLog(`Vous récupérez ${item.card.fam} (${item.card.flavor}) sur le Sas ouvert.`);
+  finishActionPhase();
+}
+
+function humanTakeSealed() {
+  if (G.cur !== 0 || G.phase !== 'action' || G.sasSealed.length === 0 || G.blockedSealedThisTurn) return;
+  const item = G.sasSealed.pop();
+  const basePrime = getPrimePari(G.planet.id);
+  const gotPrime = !item.faceUp && item.annLab && item.annBy !== 0;
+  const prime = gotPrime ? addBluff(G.players[0], basePrime) : 0;
+  G.players[0].hand.push(item.card);
+
+  if (!item.faceUp) {
+    const isTrap = gotPrime && item.card.fam === 'Avarie' && item.annLab !== 'Avarie';
+    let trapGain = 0;
+    if (isTrap) {
+      const poser = G.players[item.annBy];
+      trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2);
+    }
+    const annTxt = item.annLab ? ` (annoncée « ${item.annLab} »)` : '';
+    addLog(`Vous pariez sur le Sas scellé${annTxt}${gotPrime ? ` : +${prime} en Bluff` : ''} et découvrez ${item.card.fam}${isTrap ? ` — PIÈGE ! ${G.players[item.annBy].name} marque +${trapGain} Bluff !` : ' !'}`, item.card.fam === 'Avarie' ? 'alert' : 'bluff');
+    showModal(`
+      <h3>Conteneur ouvert en secret !</h3>
+      <p>${gotPrime ? `Prime de pari enregistrée : <strong style="color:var(--gold);">+${prime} en Bluff</strong>. ` : ''}Voici ce que contenait le Sas scellé :</p>
+      <div class="modal-cards">${renderCardHTML(item.card)}</div>
+      ${isTrap
+        ? `<p style="text-align:center;color:#ff9c96;"><strong>« Piège ! »</strong> ${G.players[item.annBy].name} avait caché une Avarie et remporte <strong style="color:var(--gold);">+${trapGain} en Bluff</strong> !</p>`
+        : (item.card.fam === 'Avarie'
+          ? `<p style="text-align:center;color:#ff9c96;"><strong>Avarie récupérée !</strong> Il faudra un tour de Largage pour vous en débarrasser.</p>`
+          : (item.card.fam === 'Leurre'
+            ? `<p style="text-align:center;color:var(--gold);"><strong>Leurre récupéré !</strong> 0 pt en main, mais idéal à larguer pour piéger un Contrôle (+3 Bluff) !</p>`
+            : `<p style="text-align:center;color:#5ce6c8;">Beau pari ! La carte rejoint votre main.</p>`))}
+      <button onclick="closeModal(); finishActionPhase();" class="btn btn-primary" style="width:100%;">Continuer</button>
+    `);
+  } else {
+    addLog(`Vous récupérez ${item.card.fam} révélée sur le Sas scellé.`);
+    finishActionPhase();
+  }
+}
+
+let scanPair = null;
+function humanScan() {
+  if (G.cur !== 0 || G.phase !== 'action' || G.deck.length < 2) return;
+  scanPair = [G.deck.pop(), G.deck.pop()];
+  renderScanStep1();
+}
+
+function renderScanStep1() {
+  showModal(`
+    <h3>Scanner — Étape 1/2 : Choisissez la carte à GARDER</h3>
+    <p>Vous avez pioché 2 cartes. Cliquez sur celle que vous ajoutez à votre main ; l'autre ira sur le sas de votre choix.</p>
+    <div class="modal-cards">
+      ${renderCardHTML(scanPair[0], { clickable: true, onclick: 'pickScanKeep(0)' })}
+      ${renderCardHTML(scanPair[1], { clickable: true, onclick: 'pickScanKeep(1)' })}
+    </div>
+  `);
+}
+
+function pickScanKeep(idx) {
+  const keep = scanPair[idx];
+  const rej = scanPair[1 - idx];
+  G.players[0].hand.push(keep);
+  scanPair = { keep, rej };
+  const isEclipse = G.planet.id === 'eclipse';
+  showModal(`
+    <h3>Scanner — Étape 2/2 : Où poser l'autre carte ?</h3>
+    <p>Vous gardez <strong>${keep.fam}</strong>. Choisissez où poser <strong>${rej.fam}</strong> (${rej.flavor}) :</p>
+    <div class="modal-cards">${renderCardHTML(rej)}</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      ${isEclipse
+        ? `<div class="pill pill-gold" style="justify-content:center;padding:8px;">★ ÉCLIPSE TOTALE : pose sur le Sas ouvert interdite — vous devez sceller !</div>`
+        : `<button onclick="finishScanOpen()" class="btn btn-teal" style="width:100%;">Poser FACE VISIBLE sur le Sas ouvert</button>`
+      }
+      <div style="${isEclipse ? '' : 'border-top:1px solid var(--border);padding-top:10px;'}">
+        <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">${isEclipse ? 'SCELLER sur le Sas scellé en annonçant :' : 'OU SCELLER sur le Sas scellé en annonçant :'}</div>
+        <div class="ann-grid">
+          ${ANNOUNCE_LABS.map(l => `<button onclick="finishScanSealed('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">« ${l} »</button>`).join('')}
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function finishScanOpen() {
+  const { keep, rej } = scanPair;
+  G.sasOpen.push({ card: rej, faceUp: true });
+  addLog(`Vous scannez 2 cartes, gardez 1 carte et posez ${rej.fam} face visible sur le Sas ouvert.`);
+  closeModal();
+  finishActionPhase();
+}
+
+function finishScanSealed(ann) {
+  const { keep, rej } = scanPair;
+  sealCard(rej, ann, 0);
+  addLog(`Vous scannez 2 cartes et scellez 1 carte sur le Sas scellé en annonçant « ${ann} ».`, 'bluff');
+  closeModal();
+  finishActionPhase();
+}
+
+let dumpSelectedId = null;
+function openLarguerModal() {
+  const hand = G.players[0].hand;
+  if (!hand.length) return;
+  dumpSelectedId = (hand.find(c => c.fam === 'Avarie' || c.fam === 'Leurre') || hand[0]).id;
+  renderLarguerModal();
+}
+
+function renderLarguerModal() {
+  const hand = G.players[0].hand;
+  const sel = hand.find(c => c.id === dumpSelectedId) || hand[0];
+  showModal(`
+    <h3>Larguer une carte sur le Sas scellé</h3>
+    <p>Prend tout votre tour. Avarie cachée prise à l'aveugle = « Piège ! » (+${G.players[0].commander==='nova'?3:2} Bluff). ${extOn('contrebande') ? 'Leurre contrôlé = +3 Bluff !' : ''}</p>
+    <div class="modal-cards">
+      ${hand.map(c => renderCardHTML(c, { sm: true, clickable: true, selected: c.id === sel.id, onclick: `dumpSelectedId=${c.id}; renderLarguerModal();` })).join('')}
+    </div>
+    <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">Annoncer à voix haute :</div>
+    <div class="ann-grid">
+      ${ANNOUNCE_LABS.map(l => `<button onclick="confirmLarguer('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">« ${l} »</button>`).join('')}
+    </div>
+    <button onclick="closeModal()" class="btn btn-sm" style="margin-top:12px;width:100%;">Annuler</button>
+  `);
+}
+
+function confirmLarguer(ann) {
+  const hand = G.players[0].hand;
+  const idx = hand.findIndex(c => c.id === dumpSelectedId);
+  if (idx < 0) return;
+  const [card] = hand.splice(idx, 1);
+  sealCard(card, ann, 0);
+  addLog(`Vous larguez une carte sur le Sas scellé en annonçant « ${ann} ».`, 'bluff');
+  closeModal();
+  finishActionPhase();
+}
+
+function humanPlayScrapDuo() {
+  const you = G.players[0];
+  const duos = you.hand.filter(c => DUOS.includes(c.fam));
+  if (duos.length < 2) return;
+  const d1 = duos[0], d2 = duos.find(c => c.id !== d1.id && c.fam !== d1.fam) || duos[1];
+  you.hand = you.hand.filter(c => c.id !== d1.id && c.id !== d2.id);
+  you.duos.push({ fam: d1.fam, pts: 2 });
+  addLog(`Épave d'Orion : vous posez un Duo de récup' (${d1.fam} + ${d2.fam}) pour +2 pts !`, 'good');
+  render();
+}
+
+function finishActionPhase() {
+  G.phase = 'post';
+  render();
+}
+
+// ============================================================================
+// DUOS DU JOUEUR HUMAIN
+// ============================================================================
+function humanPlayDuo(fam) {
+  const you = G.players[0];
+  let removed = 0;
+  for (let i = you.hand.length - 1; i >= 0 && removed < 2; i--) {
+    if (you.hand[i].fam === fam) { you.hand.splice(i, 1); removed++; }
+  }
+  if (removed < 2) return;
+  const pts = duoPoints(fam, G.planet.id, you.commander);
+  you.duos.push({ fam, pts });
+  addLog(`Vous posez une paire de ${fam} (+${pts} pts) !`, 'good');
+
+  if (fam === 'Propulseur') {
+    if (!G.extraTurnUsed) {
+      G.extraTurnQueued = true;
+      G.extraTurnUsed = true;
+      addLog(`Effet Propulseur : vous rejouerez aussitôt un tour complet !`, 'good');
+    } else {
+      addLog(`Propulseur : limite de 1 tour supplémentaire atteinte (points conservés).`, '');
+    }
+    render();
+  } else if (fam === 'Sonde') {
+    const k = Math.min(3, G.deck.length);
+    if (k === 0) { addLog(`Sonde : pioche vide, effet perdu (+${pts} pts conservés).`); render(); return; }
+    const drawn = [];
+    for (let i = 0; i < k; i++) drawn.push(G.deck.pop());
+    openSondeModal(drawn);
+  } else if (fam === 'Grappin') {
+    if (G.sasOpen.length === 0 && G.sasSealed.length === 0) {
+      addLog(`Grappin : les deux sas sont vides, effet perdu (+${pts} pts conservés).`);
+      render(); return;
+    }
+    openGrappinChooseSas();
+  } else if (fam === 'Abordage') {
+    const targets = G.players.filter(p => p.id !== 0 && p.hand.length > 0);
+    if (!targets.length) {
+      addLog(`Abordage : aucun adversaire n'a de carte en main (+${pts} pts conservés).`);
+      render(); return;
+    }
+    if (targets.length === 1) {
+      executeHumanAbordage(targets[0].id);
+    } else {
+      showModal(`
+        <h3>Abordage — Choisissez une cible</h3>
+        <p>Volez 1 carte au hasard dans la main d'un adversaire :</p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${targets.map(t => `<button onclick="executeHumanAbordage(${t.id})" class="btn btn-primary">${t.name} (${t.hand.length} carte${t.hand.length>1?'s':''} en main)</button>`).join('')}
+        </div>
+      `);
+    }
+  } else if (fam === 'Contrebandier') {
+    openContrebandierModal();
+  }
+}
+
+function openContrebandierModal() {
+  const you = G.players[0];
+  if (G.sasSealed.length === 0) {
+    if (G.deck.length > 0) {
+      const drawn = G.deck.pop();
+      you.hand.push(drawn);
+      addLog(`⚡ Contrebandier : Sas scellé vide — vous piochez ${drawn.fam} en secret !`, 'good');
+      showModal(`
+        <h3>⚡ Contrebandier — Pioche discrète</h3>
+        <p>Le Sas scellé est vide, vous récupérez 1 carte du dessus de la pioche :</p>
+        <div class="modal-cards">${renderCardHTML(drawn)}</div>
+        <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer</button>
+      `);
+    } else {
+      addLog(`Contrebandier : Sas scellé et pioche vides (+points conservés).`);
+      render();
+    }
+    return;
+  }
+  if (you.hand.length === 0) {
+    const it = G.sasSealed.pop();
+    you.hand.push(it.card);
+    addLog(`⚡ Contrebandier : main vide, vous récupérez secrètement le dessus du Sas scellé !`, 'good');
+    showModal(`
+      <h3>⚡ Contrebandier — Prise secrète</h3>
+      <p>Votre main était vide : vous prenez le dessus du Sas scellé sans déclencher de piège :</p>
+      <div class="modal-cards">${renderCardHTML(it.card)}</div>
+      <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer</button>
+    `);
+    return;
+  }
+  showModal(`
+    <h3>⚡ Contrebandier — Échange secret avec le Sas scellé</h3>
+    <p>Cliquez sur 1 carte de votre main à glisser sur le Sas scellé pour récupérer secrètement celle du dessus (sans prime ni piège) :</p>
+    <div class="modal-cards">
+      ${you.hand.map(c => renderCardHTML(c, { sm: true, clickable: true, onclick: `executeHumanContrebandier(${c.id})` })).join('')}
+    </div>
+    <button onclick="closeModal(); render();" class="btn btn-sm" style="width:100%;">Ne pas échanger (garder les points)</button>
+  `);
+}
+
+function executeHumanContrebandier(cardId) {
+  const you = G.players[0];
+  const idx = you.hand.findIndex(c => c.id === cardId);
+  if (idx < 0 || G.sasSealed.length === 0) { closeModal(); render(); return; }
+  const [given] = you.hand.splice(idx, 1);
+  const top = G.sasSealed.pop();
+  G.sasSealed.push({ card: given, faceUp: false, annLab: null, annBy: null });
+  you.hand.push(top.card);
+  addLog(`⚡ Contrebandier : vous échangez secrètement ${given.fam} contre le dessus du Sas scellé (${top.card.fam}) !`, 'good');
+  showModal(`
+    <h3>⚡ Échange de contrebande réussi !</h3>
+    <p>Vous avez glissé <strong>${given.fam}</strong> sur le Sas scellé et récupéré :</p>
+    <div class="modal-cards">${renderCardHTML(top.card)}</div>
+    <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer</button>
+  `);
+}
+
+let sondeCards = [];
+function openSondeModal(drawn) {
+  sondeCards = drawn;
+  showModal(`
+    <h3>Sonde — Choisissez 1 carte à prendre</h3>
+    <p>Voici le dessus de la pioche. Cliquez sur la carte que vous prenez en main :</p>
+    <div class="modal-cards">
+      ${drawn.map((c, i) => renderCardHTML(c, { clickable: true, onclick: `pickSonde(${i})` })).join('')}
+    </div>
+  `);
+}
+
+function pickSonde(i) {
+  const [picked] = sondeCards.splice(i, 1);
+  G.players[0].hand.push(picked);
+  if (sondeCards.length <= 1) {
+    if (sondeCards.length === 1) G.deck.push(sondeCards[0]);
+    addLog(`Sonde : vous prenez 1 carte dans le top 3 de la pioche.`);
+    closeModal(); render();
+  } else {
+    showModal(`
+      <h3>Sonde — Quelle carte remettre tout AU-DESSUS ?</h3>
+      <p>Cliquez sur la carte qui sera piochée en premier au prochain tour :</p>
+      <div class="modal-cards">
+        ${sondeCards.map((c, idx) => renderCardHTML(c, { clickable: true, onclick: `finishSondeOrder(${idx})` })).join('')}
+      </div>
+    `);
+  }
+}
+
+function finishSondeOrder(topIdx) {
+  const other = sondeCards[1 - topIdx];
+  const top = sondeCards[topIdx];
+  G.deck.push(other);
+  G.deck.push(top);
+  addLog(`Sonde : vous prenez 1 carte et réordonnez les 2 suivantes.`);
+  closeModal(); render();
+}
+
+function openGrappinChooseSas() {
+  showModal(`
+    <h3>Grappin — Quel sas fouiller en secret ?</h3>
+    <p>Vous verrez toutes les cartes du sas choisi (même face cachée et enterrées) et vous en prendrez 1.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button onclick="openGrappinPile('open')" class="btn btn-teal" style="flex:1;" ${G.sasOpen.length===0?'disabled':''}>Sas ouvert (${G.sasOpen.length} carte${G.sasOpen.length>1?'s':''})</button>
+      <button onclick="openGrappinPile('sealed')" class="btn btn-primary" style="flex:1;" ${G.sasSealed.length===0?'disabled':''}>Sas scellé (${G.sasSealed.length} carte${G.sasSealed.length>1?'s':''})</button>
+    </div>
+  `);
+}
+
+function openGrappinPile(which) {
+  const pile = which === 'open' ? G.sasOpen : G.sasSealed;
+  showModal(`
+    <h3>Grappin — Contenu du ${which === 'open' ? 'Sas ouvert' : 'Sas scellé'}</h3>
+    <p>De la carte du DESSUS (à gauche) vers le fond (à droite). Cliquez sur la carte à récupérer :</p>
+    <div class="modal-cards">
+      ${[...pile].reverse().map((it, revIdx) => {
+        const realIdx = pile.length - 1 - revIdx;
+        return renderCardHTML(it.card, { sm: true, clickable: true, onclick: `pickGrappin('${which}', ${realIdx})` });
+      }).join('')}
+    </div>
+  `);
+}
+
+function pickGrappin(which, idx) {
+  const pile = which === 'open' ? G.sasOpen : G.sasSealed;
+  const [it] = pile.splice(idx, 1);
+  G.players[0].hand.push(it.card);
+  addLog(`Grappin : vous fouillez le ${which === 'open' ? 'Sas ouvert' : 'Sas scellé'} et repêchez 1 carte.`, 'good');
+  closeModal(); render();
+}
+
+function executeHumanAbordage(targetId) {
+  const tgt = G.players[targetId];
+  const r = Math.floor(Math.random() * tgt.hand.length);
+  const [stolen] = tgt.hand.splice(r, 1);
+  G.players[0].hand.push(stolen);
+  addLog(`Abordage sur ${tgt.name} : vous volez ${stolen.fam} !`, stolen.fam === 'Avarie' ? 'alert' : 'good');
+  showModal(`
+    <h3>Abordage réussi sur ${tgt.name} !</h3>
+    <p>Voici la carte que vous avez volée au hasard :</p>
+    <div class="modal-cards">${renderCardHTML(stolen)}</div>
+    ${stolen.fam === 'Avarie' ? `<p style="text-align:center;color:#ff9c96;">Pas de chance, c'est une Avarie !</p>` : `<p style="text-align:center;color:#5ce6c8;">Belle prise !</p>`}
+    <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer</button>
+  `);
+}
+
+function humanLand(kind) {
+  if (G.inOrbit) return;
+  if (kind === 'pose') {
+    addLog(`Vous annoncez « JE ME POSE ! »`, 'good');
+    resolveRound('pose', 0);
+  } else {
+    G.inOrbit = true;
+    G.orbitCaller = 0;
+    G.orbitQueue = [];
+    for (let k = 1; k < G.np; k++) G.orbitQueue.push((0 + k) % G.np);
+    G.extraTurnQueued = false;
+    addLog(`Vous lancez la « DERNIÈRE ORBITE ! » Chaque adversaire joue un dernier tour.`, 'bluff');
+    advanceTurn();
+  }
+}
+
+function humanEndTurn() {
+  if (!G.inOrbit && G.deck.length < 2 && !G.extraTurnQueued) {
+    addLog(`Pioche épuisée (< 2 cartes) : fin immédiate de la manche.`, 'alert');
+    resolveRound('deck', null);
+    return;
+  }
+  if (G.extraTurnQueued && (G.inOrbit || G.deck.length >= 2)) {
+    G.extraTurnQueued = false;
+    G.phase = 'action';
+    G.contestedThisTurn = false;
+    G.blockedSealedThisTurn = false;
+    render();
+    return;
+  }
+  advanceTurn();
+}
+
+function advanceTurn() {
+  G.contestedThisTurn = false;
+  G.blockedSealedThisTurn = false;
+  G.extraTurnUsed = false;
+  G.extraTurnQueued = false;
+
+  if (!G.inOrbit && G.deck.length < 2) {
+    addLog(`Pioche épuisée (< 2 cartes) : fin immédiate de la manche.`, 'alert');
+    resolveRound('deck', null);
+    return;
+  }
+
+  if (G.inOrbit) {
+    if (G.orbitQueue.length === 0) {
+      resolveRound('orbite', G.orbitCaller);
+      return;
+    }
+    G.cur = G.orbitQueue.shift();
+  } else {
+    G.cur = (G.cur + 1) % G.np;
+  }
+
+  G.phase = 'action';
+  render();
+  if (!G.players[G.cur].isHuman) scheduleAI();
+}
+
+// ============================================================================
+// INTELLIGENCE ARTIFICIELLE (RÈGLES COMPLÈTES + 4 EXTENSIONS)
+// ============================================================================
+function aiCardVal(fam, hand, planetId, cmdId = null) {
+  const fams = hand.map(c => c.fam);
+  if (fam === 'Avarie') {
+    if (planetId === 'fosse') {
+      const nAv = fams.filter(x => x === 'Avarie').length;
+      if (nAv >= 2) return 7.5;
+      if (nAv === 1) return 0.5;
+      return -2.2;
+    }
+    return planetId === 'marche' ? -4.2 : -3.2;
+  }
+  if (fam === 'Leurre') return 0.35;
+  if (DUOS.includes(fam)) {
+    const pts = duoPoints(fam, planetId, cmdId);
+    const eff = { Propulseur: 2.2, Sonde: 1.5, Grappin: 1.4, Abordage: 1.4, Contrebandier: 1.6 }[fam] || 1.4;
+    return fams.includes(fam) ? (pts + eff) : (0.75 + 0.25 * (pts - 2 + eff));
+  }
+  const cur = handBaseScore(hand, planetId, cmdId).total;
+  const nxt = handBaseScore([...hand, { fam }], planetId, cmdId).total;
+  const imm = nxt - cur;
+  const present = COLONY_FAMS.filter(f => fams.includes(f)).length;
+  const colBump = (COLONY_FAMS.includes(fam) && !fams.includes(fam) && present === 2)
+    ? ((planetId === 'arche' || planetId === 'cristal' || cmdId === 'aria') ? 1.3 : 0.7) : 0;
+
+  if (fam === 'Habitat') {
+    const n = fams.filter(x => x === 'Habitat').length;
+    if (planetId === 'thalassa' || cmdId === 'lyra') return n === 0 ? 1.65 + colBump : imm;
+    return n === 0 ? 0.9 + colBump : (n === 1 ? 1.75 : imm);
+  }
+  if (fam === 'Colon') {
+    if (planetId === 'gravite') return 2.0 + colBump;
+    const n = fams.filter(x => x === 'Colon').length;
+    return n === 0 ? 0.85 + colBump : (n === 1 ? 1.35 : imm);
+  }
+  if (fam === 'Minerai') {
+    if (planetId === 'kepler' || cmdId === 'soren') {
+      const n = fams.filter(x => x === 'Minerai').length;
+      return n === 0 ? 1.3 + colBump : (n === 1 ? 1.9 : imm);
+    }
+    return imm + colBump;
+  }
+  if (fam === 'Terraformeur') {
+    const n = fams.filter(x => x === 'Terraformeur').length;
+    if (planetId === 'fantome') return n === 0 ? 2.1 + colBump : imm;
+    const m = planetId === 'cendre' ? 1.35 : 1.0;
+    return n === 0 ? 1.4 * m + colBump : (n === 1 ? 2.6 * m : (n === 2 ? 2.0 * m : 1.2));
+  }
+  return imm;
+}
+
+function scheduleAI() {
+  if (aiTimer) clearTimeout(aiTimer);
+  aiTimer = setTimeout(runAITurn, opts.speed);
+}
+
+function runAITurn() {
+  const p = G.players[G.cur];
+  if (!p || p.isHuman || G.phase === 'round_over' || G.phase === 'game_over') return;
+  p.speech = '';
+  const pid = G.planet.id;
+  const cmd = p.commander;
+  const th = getThreshold(G.np, pid);
+  const basePrime = getPrimePari(pid);
+  const effPrime = basePrime * (pid === 'miroir' ? 2 : 1);
+
+  // 0. Contrôle facultatif
+  const topS = G.sasSealed[G.sasSealed.length - 1];
+  if (topS && !topS.faceUp && topS.annLab && topS.annBy !== p.id) {
+    const cProb = (topS.annLab === 'Avarie' ? 0.28 : 0.24) + (cmd === 'kael' ? 0.12 : 0);
+    if (Math.random() < cProb) {
+      topS.faceUp = true;
+      const annBy = topS.annBy;
+      const annLab = topS.annLab;
+      topS.annLab = null;
+      topS.annBy = null;
+      const poser = G.players[annBy];
+      if (topS.card.fam === 'Leurre') {
+        const pen = addBluff(p, cmd === 'kael' ? -1 : -2);
+        const gain = addBluff(poser, 3);
+        G.blockedSealedThisTurn = true;
+        p.speech = `⚡ LEURRE ! (${pen} Bluff)`;
+        addLog(`${p.name} contrôle « ${annLab} » : ⚡ LEURRE ACTIVÉ ! ${p.name} ${pen}, ${poser.name} +${gain}.`, 'alert');
+      } else {
+        const vrai = annLab === labOf(topS.card.fam);
+        if (vrai) {
+          const pen = addBluff(p, cmd === 'kael' ? -1 : -2);
+          const gain = addBluff(poser, 1);
+          G.blockedSealedThisTurn = true;
+          p.speech = `« Contrôle ! » Raté (${pen})`;
+          addLog(`${p.name} crie « Contrôle ! » sur « ${annLab} » : VRAI (${topS.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`, 'bluff');
+        } else {
+          const gain = addBluff(p, 2);
+          const pen = addBluff(poser, -2);
+          p.speech = `« Contrôle ! » Mensonge démasqué (+${gain}) !`;
+          addLog(`${p.name} crie « Contrôle ! » sur « ${annLab} » : FAUX (${topS.card.fam}) → ${p.name} +${gain}, ${poser.name} ${pen} !`, 'alert');
+        }
+      }
+    }
+  }
+
+  // 1. Choisir l'action principale
+  const acts = [];
+  const topO = G.sasOpen[G.sasOpen.length - 1];
+  if (topO) acts.push({ val: aiCardVal(topO.card.fam, p.hand, pid, cmd), kind: 'open' });
+
+  const curS = G.sasSealed[G.sasSealed.length - 1];
+  if (curS && !G.blockedSealedThisTurn) {
+    if (curS.faceUp) {
+      acts.push({ val: aiCardVal(curS.card.fam, p.hand, pid, cmd), kind: 'sealed_open' });
+    } else if (!curS.annLab) {
+      acts.push({ val: 0.7, kind: 'sealed_plain' });
+    } else if (curS.annLab === 'Avarie') {
+      acts.push({ val: -1.5, kind: 'sealed_bet' });
+    } else {
+      const rep = curS.annLab === 'Duo' ? 'Propulseur' : curS.annLab;
+      const bonus = curS.annBy !== p.id ? effPrime : 0;
+      const avRisk = pid === 'marche' ? -4.2 : -3.2;
+      const esp = 0.65 * aiCardVal(rep, p.hand, pid, cmd) + 0.35 * avRisk + bonus;
+      acts.push({ val: esp, kind: 'sealed_bet' });
+    }
+  }
+  if (G.deck.length >= 2) acts.push({ val: 1.4, kind: 'scan' });
+  const avCount = p.hand.filter(c => c.fam === 'Avarie').length;
+  if (avCount > 0 && !(pid === 'fosse' && avCount >= 2)) {
+    const urg = (pid === 'marche' ? 2.8 : 2.0) * (playerGuaranteed(p) >= th - 3 ? 1.15 : 0.85);
+    acts.push({ val: urg, kind: 'dump' });
+  } else if (p.hand.some(c => c.fam === 'Leurre') && p.hand.length >= 2) {
+    acts.push({ val: 1.25, kind: 'dump_leurre' });
+  }
+
+  acts.sort((a, b) => b.val - a.val);
+  const chosen = acts[0];
+
+  if (!chosen) {
+    addLog(`${p.name} ne peut jouer aucune action.`);
+  } else if (chosen.kind === 'open') {
+    const it = G.sasOpen.pop();
+    p.hand.push(it.card);
+    p.speech = `Prend ${it.card.fam} sur le Sas ouvert.`;
+    addLog(`${p.name} récupère ${it.card.fam} sur le Sas ouvert.`);
+  } else if (chosen.kind === 'sealed_open') {
+    const it = G.sasSealed.pop();
+    p.hand.push(it.card);
+    p.speech = `Prend ${it.card.fam} révélée sur le Sas scellé.`;
+    addLog(`${p.name} récupère ${it.card.fam} sur le Sas scellé.`);
+  } else if (chosen.kind === 'sealed_bet' || chosen.kind === 'sealed_plain') {
+    const it = G.sasSealed.pop();
+    const gotP = it.annLab && it.annBy !== p.id;
+    const prime = gotP ? addBluff(p, basePrime) : 0;
+    const isTrap = gotP && it.card.fam === 'Avarie' && it.annLab !== 'Avarie';
+    let trapGain = 0;
+    if (isTrap) {
+      const poser = G.players[it.annBy];
+      trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2);
+    }
+    p.hand.push(it.card);
+    p.speech = isTrap ? `« PIÈGE ! » (${G.players[it.annBy].name} +${trapGain} Bluff)` : (gotP ? `Parie sur le Sas scellé (+${prime} Bluff) !` : `Prend la carte cachée du Sas scellé.`);
+    addLog(`${p.name} prend à l'aveugle sur le Sas scellé${gotP ? ` (+${prime} en Bluff)` : ''}${isTrap ? ` — PIÈGE ! ${G.players[it.annBy].name} gagne +${trapGain} Bluff !` : ''}.`, isTrap ? 'alert' : 'bluff');
+  } else if (chosen.kind === 'dump' || chosen.kind === 'dump_leurre') {
+    const targetFam = chosen.kind === 'dump_leurre' ? 'Leurre' : 'Avarie';
+    const idx = p.hand.findIndex(c => c.fam === targetFam);
+    const [card] = p.hand.splice(idx, 1);
+    const ann = (targetFam === 'Leurre' || Math.random() < 0.62)
+      ? ['Colon','Habitat','Minerai','Terraformeur','Duo'][Math.floor(Math.random()*5)]
+      : 'Avarie';
+    sealCard(card, ann, p.id);
+    p.speech = `Largue une carte : « ${ann} ! »`;
+    addLog(`${p.name} largue une carte sur le Sas scellé en annonçant « ${ann} ».`, 'bluff');
+  } else if (chosen.kind === 'scan') {
+    const a = G.deck.pop(), b = G.deck.pop();
+    const keep = aiCardVal(a.fam, p.hand, pid, cmd) >= aiCardVal(b.fam, p.hand, pid, cmd) ? a : b;
+    const rej = keep === a ? b : a;
+    p.hand.push(keep);
+    const rejVal = aiCardVal(rej.fam, p.hand, pid, cmd);
+    const mustSeal = pid === 'eclipse';
+    if (rej.fam === 'Leurre') {
+      const ann = ['Colon','Habitat','Terraformeur','Duo'][Math.floor(Math.random()*4)];
+      sealCard(rej, ann, p.id);
+      p.speech = `Scanne et scelle : « ${ann} ! »`;
+      addLog(`${p.name} scanne et scelle une carte en annonçant « ${ann} ».`, 'bluff');
+    } else if (rej.fam === 'Avarie' && (mustSeal || Math.random() < 0.82)) {
+      const ann = Math.random() < 0.58 ? ['Colon','Habitat','Terraformeur','Duo'][Math.floor(Math.random()*4)] : 'Avarie';
+      sealCard(rej, ann, p.id);
+      p.speech = `Scanne et scelle : « ${ann} ! »`;
+      addLog(`${p.name} scanne et scelle une carte en annonçant « ${ann} ».`, 'bluff');
+    } else if (rejVal >= 1.5 && (p.hand.some(c => c.fam === 'Grappin') || Math.random() < 0.22)) {
+      sealCard(rej, 'Avarie', p.id);
+      p.speech = `Scanne et scelle : « Avarie ! »`;
+      addLog(`${p.name} scanne et scelle une carte en annonçant « Avarie ».`, 'bluff');
+    } else if (mustSeal || Math.random() < 0.25) {
+      const ann = labOf(rej.fam);
+      sealCard(rej, ann, p.id);
+      p.speech = `Scanne et scelle : « ${ann} ! »`;
+      addLog(`${p.name} scanne et scelle une carte en annonçant « ${ann} ».`, 'bluff');
+    } else {
+      G.sasOpen.push({ card: rej, faceUp: true });
+      p.speech = `Scanne et pose ${rej.fam} (Sas ouvert).`;
+      addLog(`${p.name} scanne 2 cartes et pose ${rej.fam} sur le Sas ouvert.`);
+    }
+  }
+
+  // 2. Jouer des Duos
+  let extra = false;
+  let played = true;
+  while (played) {
+    played = false;
+    const cnt = {};
+    for (const c of p.hand) cnt[c.fam] = (cnt[c.fam] || 0) + 1;
+    for (const dk of DUOS) {
+      if ((cnt[dk] || 0) >= 2) {
+        let rem = 0;
+        for (let i = p.hand.length - 1; i >= 0 && rem < 2; i--) {
+          if (p.hand[i].fam === dk) { p.hand.splice(i, 1); rem++; }
+        }
+        const pts = duoPoints(dk, pid, cmd);
+        p.duos.push({ fam: dk, pts });
+        addLog(`${p.name} joue une paire de ${dk} (+${pts} pts) !`, 'good');
+        played = true;
+
+        if (dk === 'Propulseur') {
+          if (!G.extraTurnUsed) { extra = true; G.extraTurnUsed = true; }
+        } else if (dk === 'Sonde') {
+          const k = Math.min(3, G.deck.length);
+          if (k > 0) {
+            const dr = [];
+            for (let j = 0; j < k; j++) dr.push(G.deck.pop());
+            dr.sort((x, y) => aiCardVal(y.fam, p.hand, pid, cmd) - aiCardVal(x.fam, p.hand, pid, cmd));
+            p.hand.push(dr.shift());
+            dr.sort((x, y) => aiCardVal(x.fam, p.hand, pid, cmd) - aiCardVal(y.fam, p.hand, pid, cmd));
+            for (const x of dr) G.deck.push(x);
+          }
+        } else if (dk === 'Grappin') {
+          let best = null;
+          for (const [which, pile] of [['open', G.sasOpen], ['sealed', G.sasSealed]]) {
+            pile.forEach((it, idx) => {
+              const v = aiCardVal(it.card.fam, p.hand, pid, cmd);
+              if (!best || v > best.v) best = { v, which, idx };
+            });
+          }
+          if (best && best.v > -1.0) {
+            const pile = best.which === 'open' ? G.sasOpen : G.sasSealed;
+            const [it] = pile.splice(best.idx, 1);
+            p.hand.push(it.card);
+            addLog(`${p.name} fouille le ${best.which==='open'?'Sas ouvert':'Sas scellé'} au Grappin.`);
+          }
+        } else if (dk === 'Abordage') {
+          const tgts = G.players.filter(x => x.id !== p.id && x.hand.length > 0);
+          if (tgts.length) {
+            tgts.sort((a, b) => b.hand.length - a.hand.length);
+            const tgt = tgts[0];
+            const r = Math.floor(Math.random() * tgt.hand.length);
+            const [st] = tgt.hand.splice(r, 1);
+            p.hand.push(st);
+            if (tgt.id === 0) {
+              addLog(`${p.name} vous vole ${st.fam} (${st.flavor}) par Abordage !`, st.fam==='Avarie'?'good':'alert');
+            } else {
+              addLog(`${p.name} vole 1 carte à ${tgt.name} par Abordage.`);
+            }
+          }
+        } else if (dk === 'Contrebandier') {
+          if (G.sasSealed.length > 0 && p.hand.length > 0) {
+            let worstIdx = 0, worstVal = Infinity;
+            p.hand.forEach((c, idx) => {
+              const v = aiCardVal(c.fam, p.hand.filter((_, j) => j !== idx), pid, cmd);
+              if (v < worstVal) { worstVal = v; worstIdx = idx; }
+            });
+            const [given] = p.hand.splice(worstIdx, 1);
+            const top = G.sasSealed.pop();
+            G.sasSealed.push({ card: given, faceUp: false, annLab: null, annBy: null });
+            p.hand.push(top.card);
+            addLog(`⚡ ${p.name} échange secrètement 1 carte avec le Sas scellé (Contrebandier).`, 'bluff');
+          } else if (G.deck.length > 0) {
+            p.hand.push(G.deck.pop());
+            addLog(`⚡ ${p.name} pioche 1 carte en secret (Contrebandier).`, 'bluff');
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // 3. Fin de tour IA : se poser ou Dernière orbite
+  if (!G.inOrbit) {
+    const guar = playerGuaranteed(p);
+    if (guar >= th && !(extra && guar < th + 3 && G.deck.length >= 2)) {
+      if (guar >= th + 3 && Math.random() < 0.62) {
+        G.inOrbit = true;
+        G.orbitCaller = p.id;
+        G.orbitQueue = [];
+        for (let k = 1; k < G.np; k++) G.orbitQueue.push((p.id + k) % G.np);
+        p.speech = `« DERNIÈRE ORBITE ! »`;
+        addLog(`${p.name} lance la « DERNIÈRE ORBITE ! » (1 dernier tour pour chacun)`, 'alert');
+        advanceTurn();
+        return;
+      } else {
+        p.speech = `« JE ME POSE ! »`;
+        addLog(`${p.name} annonce « JE ME POSE ! »`, 'alert');
+        resolveRound('pose', p.id);
+        return;
+      }
+    }
+  }
+
+  if (!G.inOrbit && G.deck.length < 2) {
+    addLog(`Pioche épuisée (< 2 cartes) : fin de la manche.`, 'alert');
+    resolveRound('deck', null);
+    return;
+  }
+
+  if (extra && (G.inOrbit || G.deck.length >= 2)) {
+    p.speech = `Rejoue grâce au Propulseur !`;
+    G.contestedThisTurn = false;
+    G.blockedSealedThisTurn = false;
+    render();
+    scheduleAI();
+    return;
+  }
+
+  advanceTurn();
+}
+
+// ============================================================================
+// RÉSOLUTION DE FIN DE MANCHE & SCORE
+// ============================================================================
+function resolveRound(reason, callerId) {
+  G.phase = 'round_over';
+  const pid = G.planet.id;
+
+  // Twist Hyperion : avant le décompte, chaque joueur passe 1 carte de sa main au voisin de gauche
+  let hyperionNote = '';
+  if (pid === 'hyperion') {
+    const passed = G.players.map(pl => {
+      if (!pl.hand.length) return null;
+      let worstIdx = 0, worstGain = Infinity;
+      const baseAll = handBaseScore(pl.hand, pid, pl.commander).total;
+      pl.hand.forEach((c, idx) => {
+        const without = handBaseScore(pl.hand.filter((_, i) => i !== idx), pid, pl.commander).total;
+        const gain = baseAll - without;
+        if (gain < worstGain) { worstGain = gain; worstIdx = idx; }
+      });
+      return pl.hand.splice(worstIdx, 1)[0];
+    });
+    passed.forEach((card, j) => {
+      if (card) G.players[(j + 1) % G.np].hand.push(card);
+    });
+    hyperionNote = ' (Vortex Hyperion : chacun a passé 1 carte à gauche avant le décompte !)';
+  }
+
+  // Bonus majorité stricte des Terraformeurs (désactivé sur Station Fantôme)
+  const terCounts = G.players.map(p => p.hand.filter(c => c.fam === 'Terraformeur').length);
+  const mxTer = Math.max(...terCounts);
+  const terWinIdx = (pid !== 'fantome' && mxTer >= 2 && terCounts.filter(x => x === mxTer).length === 1) ? terCounts.indexOf(mxTer) : -1;
+  const terBonusVal = pid === 'cendre' ? 6 : 4;
+
+  const details = G.players.map(p => {
+    const hb = handBaseScore(p.hand, pid, p.commander);
+    const duoPts = p.duos.reduce((s, d) => s + d.pts, 0);
+    const terBon = p.id === terWinIdx ? terBonusVal : 0;
+    const misOk = extOn('secteurs') && p.mission && p.mission.check(p);
+    const misBon = misOk ? p.mission.pts : 0;
+    const full = hb.total + duoPts + terBon + misBon + p.bluff;
+    return { p, hb, duoPts, terBon, misOk, misBon, full, finalScoreCol: hb.total + duoPts + terBon + misBon, note: '' };
+  });
+
+  const mxFull = Math.max(...details.map(d => d.full));
+  const strictlyBest = id => details[id].full === mxFull && details.filter(d => d.full === mxFull).length === 1;
+
+  let banner = '';
+  if (reason === 'pose') {
+    if (strictlyBest(callerId)) {
+      details[callerId].finalScoreCol += 1;
+      details[callerId].note = 'Je me pose (+1)';
+      G.players[callerId].landings++;
+      banner = `${G.players[callerId].name} s'est posé en tête et gagne +1 point !`;
+    } else {
+      details[callerId].note = 'Posé (pas seul 1er)';
+      banner = `${G.players[callerId].name} s'est posé, mais sans être strictement seul en tête.`;
+    }
+  } else if (reason === 'orbite') {
+    if (strictlyBest(callerId)) {
+      details[callerId].finalScoreCol += 2;
+      details[callerId].note = 'Orbite GAGNÉE (+2) !';
+      G.players[callerId].landings++;
+      for (const d of details) {
+        if (d.p.id !== callerId) {
+          d.finalScoreCol = d.duoPts;
+          d.note = 'Main perdue (Duos+Bluff)';
+        }
+      }
+      banner = `Dernière orbite RÉUSSIE par ${G.players[callerId].name} (+2 pts) ! Les autres ne gardent que Duos + Bluff.`;
+    } else {
+      details[callerId].finalScoreCol = details[callerId].duoPts;
+      details[callerId].note = 'Orbite PERDUE !';
+      banner = `Dernière orbite RATÉE par ${G.players[callerId].name} ! Il ne garde que ses Duos + Bluff.`;
+    }
+  } else {
+    banner = `Pioche épuisée : tout le monde marque son total complet (sans bonus de fermeture).`;
+  }
+
+  for (const d of details) {
+    d.roundTotal = d.finalScoreCol + d.p.bluff;
+    d.p.cumul += d.roundTotal;
+  }
+
+  // Vérifier fin de partie
+  const gameOver = G.players.some(p => p.cumul >= G.target);
+  if (gameOver) G.phase = 'game_over';
+
+  // Prochain premier joueur : plus bas score cumulé
+  const mnCum = Math.min(...G.players.map(p => p.cumul));
+  const lowCands = G.players.filter(p => p.cumul === mnCum);
+  G.starter = lowCands.length === 1 ? lowCands[0].id : (G.starter + 1) % G.np;
+
+  render();
+
+  const sortedWinners = [...G.players].sort((a, b) => b.cumul - a.cumul || b.landings - a.landings);
+  const winner = sortedWinners[0];
+
+  showModal(`
+    <h3>${gameOver ? `Fin de partie — Victoire de ${winner.name} !` : `Fin de la manche ${G.round} (${G.planet.name})`}</h3>
+    <p>${banner}${hyperionNote}</p>
+    <div class="score-wrap"><table class="score-table">
+      <thead>
+        <tr><th>Joueur</th><th>Main révélée</th><th>Score</th><th>Bluff</th><th>Manche</th><th>Cumul</th></tr>
+      </thead>
+      <tbody>
+        ${details.map(d => `
+          <tr>
+            <td><strong>${d.p.name}</strong>${d.p.commander ? `<br><small style="color:#dfc2ff;">❖ ${getCommander(d.p.commander).name}</small>` : ''}${d.note ? `<br><small style="color:var(--gold);">${d.note}</small>` : ''}</td>
+            <td style="font-size:11.5px;color:var(--muted);">
+              ${d.p.hand.length ? d.p.hand.map(c => c.fam).join(', ') : '<em>vide</em>'}
+              ${d.hb.pColony ? `<br><strong style="color:var(--gold);">★ Colonie +${d.hb.pColony}</strong>` : ''}
+              ${d.terBon ? `<br><strong style="color:#c89aff;">★ Maj. Terra +${d.terBon}</strong>` : ''}
+              ${d.misBon ? `<br><strong style="color:var(--cyan);">★ Mission ${d.p.mission.name} +${d.misBon}</strong>` : ''}
+              ${d.duoPts ? `<br><strong style="color:#5ce6c8;">Duos +${d.duoPts}</strong>` : ''}
+            </td>
+            <td style="font-family:monospace;">${d.finalScoreCol}</td>
+            <td style="font-family:monospace;color:var(--gold);">${d.p.bluff>=0?'+'+d.p.bluff:d.p.bluff}</td>
+            <td style="font-family:monospace;font-weight:700;">${d.roundTotal}</td>
+            <td style="font-family:monospace;font-weight:800;color:${d.p.cumul>=G.target?'#5ce6c8':'#fff'};">${d.p.cumul} / ${G.target}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table></div>
+    ${gameOver
+      ? `<div style="display:flex;gap:10px;margin-top:12px;">
+           <button onclick="closeModal(); startGame();" class="btn btn-primary" style="flex:1;">Rejouer une partie</button>
+           <button onclick="backToLobby();" class="btn" style="flex:1;">Retour aux réglages</button>
+         </div>`
+      : `<button onclick="closeModal(); startRound();" class="btn btn-primary" style="width:100%;margin-top:10px;">
+           Manche ${G.round + 1} — Révéler une nouvelle Planète (${G.players[G.starter].name} commence)
+         </button>`
+    }
+  `);
+}
+
+// ============================================================================
+// MODALES UTILITAIRES
+// ============================================================================
+function showModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('modal-bg').classList.remove('hidden');
+}
+function closeModal() {
+  document.getElementById('modal-bg').classList.add('hidden');
+}
+
+function openRulesDetailed(tab = 'tour') {
+  const tabs = [
+    ['tour', '1. Tour & Mise en place'],
+    ['bluff', '2. Le Bluff (+2 / −2)'],
+    ['bareme', '3. Barème & Duos'],
+    ['planetes', '4. Planètes'],
+    ['fin', '5. Fin & Cas particuliers'],
+    ['extensions', '6. Extensions'],
+  ];
+  const curPlId = G && G.planet ? G.planet.id : null;
+  let body = '';
+
+  if (tab === 'tour') {
+    body = `
+      <div class="rules-box">
+        <h4>Principe &amp; mise en place</h4>
+        <p style="margin:0 0 6px;">Un convoi de colonisation arrive dans un système neuf. Remplissez vos soutes, jouez des duos, évitez les <strong>Avaries</strong> et bluffez sur le <strong>Sas scellé</strong>.</p>
+        <ul>
+          <li><strong>Pioche (58 cartes)</strong> au centre, entre le <strong>Sas ouvert</strong> (1 carte face visible au départ) et le <strong>Sas scellé</strong> (vide au départ).</li>
+          <li><strong>Carte Planète (9 cartes à part) :</strong> on en révèle 1 au début de chaque manche ; son effet s'applique à toute la manche.</li>
+          <li><strong>Aucune main de départ :</strong> les cartes en main restent secrètes ; seules les paires de Duos posées devant soi sont visibles.</li>
+          <li><strong>Premier joueur &amp; compensation :</strong> le plus jeune commence en manche 1 (à 3j+, les joueurs 3 à N démarrent à <strong>+1 Bluff</strong>). Aux manches suivantes, le plus bas cumul commence.</li>
+        </ul>
+      </div>
+      <div class="rules-box">
+        <h4>Déroulement d'un tour (dans l'ordre)</h4>
+        <ul>
+          <li><strong>0. Contrôle facultatif (1 max/tour, avant votre action) :</strong> si le dessus du Sas scellé est face cachée avec une annonce active posée par un <em>autre joueur</em>, vous pouvez annoncer <strong>« Contrôle ! »</strong>.</li>
+          <li><strong>1. Une action au choix :</strong>
+            <ul>
+              <li><strong>Récupérer :</strong> prenez le dessus du <em>Sas ouvert</em> (gratuit) ou du <em>Sas scellé</em> (si annonce active d'un autre joueur : <strong>+2 en Bluff</strong>, ou +3 sur Nébuleuse Voile / Éclipse, puis regardez-la en secret).</li>
+              <li><strong>Scanner :</strong> piochez 2 cartes, gardez-en 1 en main, et posez l'autre soit <em>face visible</em> sur le Sas ouvert, soit <em>face cachée + annonce</em> sur le Sas scellé.</li>
+              <li><strong>Larguer :</strong> posez 1 carte de votre main <em>face cachée + annonce</em> sur le Sas scellé. Prend tout votre tour. Seul moyen volontaire d'évacuer une Avarie.</li>
+            </ul>
+          </li>
+          <li><strong>2. Jouer des Duos (facultatif, autant que voulu) :</strong> posez 2 cartes identiques devant vous (+3 pts définitifs, ou +4 selon la planète/commandant) et appliquez l'effet aussitôt.</li>
+          <li><strong>3. Fin de tour :</strong> si votre <strong>total garanti</strong> atteint le seuil (11 / 10 / 9 / 8), vous pouvez annoncer <strong>« Je me pose »</strong> ou <strong>« Dernière orbite »</strong>. Sinon, s'il reste moins de 2 cartes dans la pioche (et sans tour sup.), la manche s'arrête.</li>
+        </ul>
+      </div>`;
+  } else if (tab === 'bluff') {
+    body = `
+      <div class="rules-box">
+        <h4>Annonces sur le Sas scellé</h4>
+        <p style="margin:0 0 6px;">Toute carte posée face cachée sur le <strong>Sas scellé</strong> s'accompagne d'une annonce parmi 6 familles : <strong>Colon, Habitat, Minerai, Terraformeur, Duo, Avarie</strong> — vérité ou mensonge.</p>
+        <ul>
+          <li><strong>Parier à l'aveugle (+2 en Bluff) :</strong> prenez la carte scellée d'un autre joueur sans la contrôler. Vous notez immédiatement <strong>+2</strong> en Bluff, puis découvrez la carte en secret et assumez son contenu.</li>
+          <li><strong>« Piège ! » (+2 en Bluff pour le poseur) :</strong> si vous prenez à l'aveugle une <strong>Avarie</strong> annoncée sous une autre famille, le poseur remporte +2 Bluff !</li>
+          <li><strong>« Contrôle ! » — Annonce FAUSSE :</strong> le contrôleur note <strong>+2</strong>, l'annonceur note <strong>−2</strong>. La carte reste face visible et le contrôleur joue son tour normalement (il peut même la prendre !).</li>
+          <li><strong>« Contrôle ! » — Annonce VRAIE :</strong> le contrôleur note <strong>−2</strong>, l'annonceur note <strong>+1</strong>. La carte reste face visible, et le contrôleur joue son tour <strong>mais ne peut pas prendre cette carte ce tour-ci</strong>.</li>
+          <li><strong>Enterrer une carte :</strong> toute nouvelle carte posée sur le Sas scellé efface <em>définitivement</em> l'annonce de la précédente (même si elle réapparaît plus tard après un Récupérer ou Grappin).</li>
+        </ul>
+      </div>
+      <div class="rules-box">
+        <h4>Les 3 façons de bluffer intelligemment</h4>
+        <ul>
+          <li><strong>Empoisonner :</strong> annoncer « Colon » ou « Duo » sur une Avarie pour appâter un adversaire avec la prime +2 et déclencher « Piège ! ».</li>
+          <li><strong>Planquer :</strong> annoncer « Avarie » sur une belle carte qu'on ne peut pas garder tout de suite, puis la repêcher plus tard au <strong>Grappin</strong>.</li>
+          <li><strong>Piéger un contrôle :</strong> annoncer « Avarie » sur une vraie Avarie (ou glisser un <strong>Leurre</strong> en Extension 2) pour punir un adversaire trop méfiant.</li>
+        </ul>
+      </div>`;
+  } else if (tab === 'bareme') {
+    body = `
+      <div class="rules-box">
+        <h4>Les 5 familles de main (38 cartes) + Colonie autonome</h4>
+        <table class="score-table" style="margin:6px 0;">
+          <thead><tr><th>Famille</th><th>Qté</th><th>Points en fin de manche</th></tr></thead>
+          <tbody>
+            <tr><td><strong style="color:#6ca6f0;">Colons</strong></td><td>8</td><td>Barème progressif (+1, +2, +3…) : <strong>1→0 · 2→1 · 3→3 · 4→6 · 5→10 · 6→15 · 7→21 · 8→28 pts</strong></td></tr>
+            <tr><td><strong style="color:#4ce6c5;">Habitats</strong></td><td>7</td><td>0 sous 3 modules. Dès 3 : <strong>2 pts chacun</strong> (3→6, 4→8, 5→10, 6→12, 7→14)</td></tr>
+            <tr><td><strong style="color:#f0c351;">Minerai</strong></td><td>9</td><td><strong>1 pt</strong> chacun (clé pour la Colonie autonome)</td></tr>
+            <tr><td><strong style="color:#c89aff;">Terraformeurs</strong></td><td>6</td><td><strong>1 pt</strong> chacun + <strong>+4</strong> à qui en a <em>strictement</em> le plus (2 min., égalité : personne)</td></tr>
+            <tr><td><strong style="color:#ff8b85;">Avaries</strong></td><td>8</td><td><strong>−2 pts</strong> chacune si encore en main. Ne se joue pas (se largue uniquement).</td></tr>
+            <tr><td><strong style="color:var(--gold);">★ Colonie autonome</strong></td><td>Bonus</td><td><strong>+2 pts</strong> si votre main contient ≥1 Colon + ≥1 Habitat + ≥1 Minerai + ≥1 Terraformeur (1×/manche, compte dans le seuil).</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="rules-box">
+        <h4>Les 4 familles de Duos (20 cartes — 3 pts par paire posée)</h4>
+        <ul>
+          <li><strong style="color:#f5985b;">Propulseur (4 cartes) :</strong> rejoue un tour complet aussitôt (<strong>1 tour supplémentaire max de suite</strong> ; une 2e paire vaut quand même ses points).</li>
+          <li><strong style="color:#54c5d9;">Sonde (6 cartes) :</strong> regarde les 3 cartes du dessus de la pioche, prends-en 1, remets les 2 autres dans l'ordre choisi.</li>
+          <li><strong style="color:#b8c7d9;">Grappin (6 cartes) :</strong> fouille en secret le Sas ouvert ou le Sas scellé (cartes cachées et enterrées comprises), prends-en 1, remets le reste dans le même ordre et sens.</li>
+          <li><strong style="color:#e87ab8;">Abordage (4 cartes) :</strong> choisis un adversaire et vole 1 carte au hasard dans sa main (tu peux tomber sur une Avarie !).</li>
+        </ul>
+      </div>`;
+  } else if (tab === 'planetes') {
+    const shownPlanets = extOn('secteurs') ? [...PLANETS, ...PLANETS_EXT1] : PLANETS;
+    body = `
+      <div class="rules-box">
+        <h4>Les ${shownPlanets.length} cartes Planète (1 révélée par manche)</h4>
+        <table class="score-table" style="margin:6px 0;">
+          <thead><tr><th>Planète</th><th>Biome</th><th>Modificateur de la manche</th></tr></thead>
+          <tbody>
+            ${shownPlanets.map(pl => `
+              <tr ${pl.id === curPlId ? 'style="background:rgba(229,184,66,0.14);"' : ''}>
+                <td><strong style="color:var(--gold);">${pl.ext ? '★ ' : ''}${pl.name}</strong>${pl.id === curPlId ? ' <span class="pill pill-gold" style="padding:1px 6px;font-size:10px;">Active</span>' : ''}</td>
+                <td style="font-size:11.5px;">${pl.biome}</td>
+                <td>${pl.rule}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } else if (tab === 'fin') {
+    body = `
+      <div class="rules-box">
+        <h4>Seuil garanti vs Total complet</h4>
+        <ul>
+          <li><strong>Seuil garanti pour se poser :</strong> <strong>11 pts</strong> (2j) · <strong>10 pts</strong> (3j) · <strong>9 pts</strong> (4j) · <strong>8 pts</strong> (5–6j) <em>(−1 sur Hyperion, +1 sur Ceinture de Cristal)</em>.</li>
+          <li><strong>Total garanti</strong> = Main (collections + Colonie autonome − Avaries + Terraformeurs) + Duos joués + colonne Bluff — <strong>hors bonus caché de majorité / mission</strong>.</li>
+          <li><strong>Total complet</strong> (à la révélation) = Total garanti + bonus de majorité des Terraformeurs (+ Mission secrète en Ext. 1).</li>
+        </ul>
+      </div>
+      <div class="rules-box">
+        <h4>« Je me pose » vs « Dernière orbite » &amp; Fin de partie</h4>
+        <ul>
+          <li><strong>Je me pose :</strong> révélation immédiate. Tout le monde marque son total complet. L'appelant gagne <strong>+1</strong> s'il a <em>strictement</em> le meilleur total complet.</li>
+          <li><strong>Dernière orbite :</strong> chaque autre joueur joue <strong>1 dernier tour</strong> (sans pouvoir se poser). Si l'appelant reste <em>strictement</em> 1er, il marque tout <strong>+2 pts</strong> et les autres ne gardent que <strong>Duos + Bluff</strong>. Sinon (égalité comprise), c'est l'inverse : l'appelant ne garde que <strong>Duos + Bluff</strong> et les autres marquent tout !</li>
+          <li><strong>Objectif de victoire (Score + Bluff cumulés) :</strong> <strong>46 pts</strong> (2j) · <strong>38 pts</strong> (3j) · <strong>32 pts</strong> (4j) · <strong>28 pts</strong> (5j) · <strong>26 pts</strong> (6j). En cas d'égalité, celui qui s'est posé le plus souvent avec succès gagne.</li>
+        </ul>
+      </div>`;
+  } else if (tab === 'extensions') {
+    body = EXPANSIONS.map(ex => {
+      const unl = isUnlocked(ex.id);
+      const act = extOn(ex.id);
+      return `
+        <div class="rules-box">
+          <h4><span class="ext-sym" style="background:${ex.color};">${ex.symbol}</span> ${ex.name}
+            <span class="ext-badge ${unl ? 'b-ok' : 'b-lock'}" style="margin-left:6px;">${act ? 'Active' : (unl ? 'Débloquée' : '🔒 Verrouillée')}</span>
+          </h4>
+          <ul>${ex.details.map(d => `<li>${d}</li>`).join('')}</ul>
+        </div>`;
+    }).join('');
+  }
+
+  showModal(`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <h3 style="margin:0;">Règles complètes — AstroBluff</h3>
+      <button onclick="closeModal()" class="btn btn-sm">Fermer ✕</button>
+    </div>
+    <div class="rules-tabs">
+      ${tabs.map(([id, lab]) => `<button onclick="openRulesDetailed('${id}')" class="rules-tab${id === tab ? ' active' : ''}">${lab}</button>`).join('')}
+    </div>
+    ${body}
+    <button onclick="closeModal()" class="btn btn-primary" style="width:100%;margin-top:6px;">Fermer les règles</button>
+  `);
+}
+
+initLobby();
+</script>
+<script src="../multiplayer.js" defer></script>
+</body>
+</html>

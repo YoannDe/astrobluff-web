@@ -1,0 +1,27 @@
+# Blueprint Render.com (plan gratuit compatible WebSocket)
+# Note : Render lit en priorité le fichier render.yaml à la racine du dépôt.
+services:
+  - type: web
+    name: astrobluff-multiplayer
+    runtime: node
+    region: frankfurt
+    plan: free
+    rootDir: 03-web/serveur
+    buildCommand: node --check server.js
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Obligatoire (10 caractères min.) : en production le serveur refuse de démarrer sans mot de passe.
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Render place le serveur derrière un proxy de confiance : lecture de la vraie IP cliente
+      # (anti brute-force). À ne PAS activer si le serveur est exposé directement à Internet.
+      - key: TRUST_PROXY
+        value: "1"
+      # Le registre des licences émises vit dans ce fichier. Sur le plan gratuit Render le disque est
+      # éphémère (registre perdu à chaque redémarrage) : utiliser un disque persistant (plan payant) et
+      # pointer ADMIN_DATA_FILE dessus (ex. /data/admin-store.json), ou Fly.io avec un volume.
+      - key: ADMIN_DATA_FILE
+        value: ./data/admin-store.json

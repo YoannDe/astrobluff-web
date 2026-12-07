@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AstroBluff — Console d'Administration</title>
+  <style>
+    :root {
+      --bg: #080f22;
+      --panel: #122042;
+      --panel2: #182a54;
+      --border: #2a4075;
+      --text: #f3f6fc;
+      --muted: #98afd4;
+      --gold: #e5b842;
+      --cyan: #54c5d9;
+      --teal: #1ca68a;
+      --red: #d94841;
+      --purple: #9b59d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 18% 12%, #172858, #080f22 58%, #050a18 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    button {
+      font-family: inherit; cursor: pointer; border: 1px solid var(--border);
+      background: var(--panel2); color: var(--text); border-radius: 9px;
+      padding: 8px 14px; font-weight: 700; font-size: 13px;
+      transition: transform 120ms ease, filter 120ms ease, background 120ms ease;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-gold { background: linear-gradient(135deg, #e5b842, #c9921e); color: #091024; border-color: #f4d274; }
+    .btn-teal { background: linear-gradient(135deg, #1ca68a, #127a66); color: #fff; border-color: #4ce6c5; }
+    .btn-cyan { background: linear-gradient(135deg, #197c9e, #115873); color: #fff; border-color: var(--cyan); }
+    .btn-red  { background: linear-gradient(135deg, #c93b34, #962621); color: #fff; border-color: #f0837d; }
+    .btn-sm   { padding: 5px 10px; font-size: 11.5px; }
+
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%; background: #091229; color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 12px; font-size: 13.5px; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .hidden { display: none !important; }
+
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 18px 16px 48px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    }
+    .pill-gold { background: rgba(229,184,66,0.16); border-color: var(--gold); color: var(--gold); }
+    .pill-teal { background: rgba(28,166,138,0.18); border-color: var(--teal); color: #6ef0d3; }
+    .pill-red  { background: rgba(217,72,65,0.18); border-color: var(--red); color: #ffa39e; }
+    .pill-cyan { background: rgba(84,197,217,0.16); border-color: var(--cyan); color: #9ce8f5; }
+
+    /* Login Card */
+    .login-card {
+      max-width: 440px; margin: 70px auto; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 18px; padding: 28px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .login-card h1 { margin: 8px 0 6px; font-size: 24px; color: var(--gold); }
+    .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+
+    /* Topbar */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 16px; margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 19px; letter-spacing: 1px; color: var(--gold); }
+
+    /* Alert Banner */
+    .warn-banner {
+      background: rgba(229,184,66,0.14); border: 1px solid var(--gold); color: #fae096;
+      border-radius: 12px; padding: 10px 14px; font-size: 12.5px; margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 13px; padding: 6px; margin-bottom: 16px;
+    }
+    .tab-btn {
+      flex: 1 1 135px; background: transparent; border-color: transparent;
+      color: var(--muted); padding: 10px 12px; font-size: 13px;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #254182, #1a3066);
+      border-color: rgba(229,184,66,0.55); color: var(--gold);
+    }
+
+    /* Layout Cards & Grids */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+    }
+    .kpi-lbl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+    .kpi-val { font-size: 28px; font-weight: 900; color: #fff; margin-top: 4px; }
+    .kpi-sub { font-size: 11.5px; color: var(--cyan); margin-top: 2px; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16.5px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+
+    .check-row {
+      display: flex; align-items: center; gap: 9px; padding: 9px 12px;
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+      cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 0;
+    }
+    .check-row input { width: auto; }
+
+    /* Tables */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid rgba(42,64,117,0.6); text-align: left; vertical-align: middle; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+    tr:hover td { background: rgba(255,255,255,0.025); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    /* Extension Policy Cards */
+    .ext-pol-card {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .ext-pol-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ext-pol-title { font-weight: 800; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+    .ext-badge-sym { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; }
+
+    /* Rooms */
+    .room-card {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; margin-bottom: 10px;
+    }
+    .room-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .room-code { font-family: monospace; font-size: 20px; font-weight: 900; color: var(--gold); letter-spacing: 2px; }
+    .member-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .member-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
+      background: #0b1530; border: 1px solid var(--border); border-radius: 999px; font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-on { background: #27d9a3; }
+    .dot-off { background: var(--red); }
+    .dot-bot { background: var(--cyan); }
+
+    /* Toast */
+    .toast {
+      position: fixed; right: 18px; bottom: 18px; z-index: 999;
+      background: #142652; border: 1px solid var(--cyan); color: #fff;
+      padding: 11px 16px; border-radius: 11px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45); opacity: 0; pointer-events: none;
+      transform: translateY(10px); transition: all 180ms ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.err { border-color: var(--red); background: #3b1420; color: #ffb4b0; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="login-card">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="pill pill-gold">ASTROBLUFF v0.7</span>
+      <span class="pill pill-cyan">ADMINISTRATION</span>
+    </div>
+    <h1>Console d'Administration</h1>
+    <p>Gérez les accès au site, les clés de licence, les extensions modulaires et les salons multijoueur en temps réel.</p>
+    <div style="margin-bottom:12px;">
+      <label for="login-api">Serveur AstroBluff (URL API)</label>
+      <input id="login-api" type="text" placeholder="http://localhost:3000" />
+    </div>
+    <div style="margin-bottom:14px;">
+      <label for="login-pass">Mot de passe administrateur</label>
+      <input id="login-pass" type="password" placeholder="Mot de passe ADMIN_PASSWORD" onkeydown="if(event.key==='Enter') doLogin()" />
+    </div>
+    <button onclick="doLogin()" class="btn-gold" style="width:100%;padding:11px;font-size:14px;">Se connecter</button>
+    <div id="login-err" style="color:#ff9e99;font-size:12.5px;margin-top:10px;"></div>
+  </div>
+
+  <!-- ADMIN CONSOLE VIEW -->
+  <div id="app-view" class="hidden">
+    <div class="topbar">
+      <div class="brand">
+        <h1>ASTROBLUFF · ADMIN</h1>
+        <span id="hdr-mode" class="pill pill-teal">Accès ouvert</span>
+        <span id="hdr-online" class="pill pill-cyan">0 joueur</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <a href="fr/jouer.html" target="_blank" class="pill">🎮 Ouvrir Jeu FR</a>
+        <a href="en/play.html" target="_blank" class="pill">🎮 Open Game EN</a>
+        <button onclick="refreshOverview()" class="btn-sm btn-cyan">↻ Actualiser</button>
+        <button onclick="doLogout()" class="btn-sm btn-red">Déconnexion</button>
+      </div>
+    </div>
+
+    <div id="default-pw-warn" class="warn-banner hidden">
+      <span>⚠️ <strong>Sécurité :</strong> vous utilisez le mot de passe par défaut (<code>astrobluff-admin</code>). Définissez la variable d'environnement <code>ADMIN_PASSWORD</code> avant de déployer en ligne !</span>
+    </div>
+
+    <div class="tabs">
+      <button id="tab-dashboard"  class="tab-btn active" onclick="switchTab('dashboard')">📊 Tableau de bord</button>
+      <button id="tab-access"     class="tab-btn"        onclick="switchTab('access')">🔐 Accès &amp; Sécurité</button>
+      <button id="tab-licenses"   class="tab-btn"        onclick="switchTab('licenses')">🔑 Licences</button>
+      <button id="tab-extensions" class="tab-btn"        onclick="switchTab('extensions')">🧩 Extensions</button>
+      <button id="tab-rooms"      class="tab-btn"        onclick="switchTab('rooms')">🛰️ Salons en direct</button>
+    </div>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="sec-dashboard">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-lbl">Joueurs connectés</div>
+          <div id="kpi-players" class="kpi-val">0</div>
+          <div id="kpi-rooms-sub" class="kpi-sub">0 salon actif</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Parties en cours</div>
+          <div id="kpi-playing" class="kpi-val">0</div>
+          <div id="kpi-uptime" class="kpi-sub">Uptime : 0m</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Licences émises</div>
+          <div id="kpi-lic-act" class="kpi-val">0</div>
+          <div id="kpi-lic-rev" class="kpi-sub">0 révoquée</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Politique d'accès</div>
+          <div id="kpi-access" class="kpi-val" style="font-size:20px;margin-top:8px;">Ouvert</div>
+          <div id="kpi-exts-free" class="kpi-sub">0 ext. gratuite</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📢 Annonce instantanée à tous les salons actifs</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="dash-broadcast" type="text" style="flex:1;min-width:220px;" placeholder="Ex. Redémarrage serveur dans 10 minutes / Tournoi samedi à 20h !" />
+          <button onclick="broadcastAll()" class="btn-gold">Envoyer à tous les salons</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📝 Journal d'audit récent</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Action</th><th>Détail</th></tr></thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ACCESS & SECURITY -->
+    <section id="sec-access" class="hidden">
+      <div class="card">
+        <h2>🔐 Politique d'accès au site</h2>
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div>
+            <label for="acc-mode">Mode d'accès global</label>
+            <select id="acc-mode">
+              <option value="open">🟢 Ouvert à tous (public)</option>
+              <option value="invite_only">🟡 Accès sur invitation uniquement (bêta / playtesteurs)</option>
+              <option value="maintenance">🔴 Mode maintenance (site verrouillé)</option>
+            </select>
+          </div>
+          <div>
+            <label for="acc-max-rooms">Limite maximale de salons simultanés</label>
+            <input id="acc-max-rooms" type="number" min="1" max="500" value="50" />
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <label class="check-row"><input id="acc-solo" type="checkbox" checked /> Autoriser le mode Solo vs IA</label>
+          <label class="check-row"><input id="acc-multi" type="checkbox" checked /> Autoriser le Multijoueur en ligne</label>
+          <label class="check-row"><input id="acc-strict-lic" type="checkbox" /> Registre strict des licences (uniquement clés émises ici)</label>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div>
+            <label for="acc-banner">Bandeau d'annonce public (affiché en haut de jouer.html / play.html)</label>
+            <input id="acc-banner" type="text" placeholder="Laisser vide pour masquer" />
+          </div>
+          <div>
+            <label for="acc-maint-msg">Message affiché en mode maintenance</label>
+            <input id="acc-maint-msg" type="text" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label for="acc-banned">Pseudos interdits / bannis (un par ligne ou séparés par des virgules)</label>
+          <textarea id="acc-banned" rows="2" placeholder="troll123, spammer"></textarea>
+        </div>
+
+        <button onclick="saveAccess()" class="btn-gold">💾 Enregistrer les réglages d'accès</button>
+      </div>
+
+      <div class="card">
+        <h2>🎟️ Codes d'invitation (utilisés en mode « Sur invitation »)</h2>
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div>
+            <label for="inv-code">Code personnalisé (optionnel)</label>
+            <input id="inv-code" type="text" placeholder="Ex. BETA2026 (auto si vide)" />
+          </div>
+          <div>
+            <label for="inv-label">Destinataire / Groupe</label>
+            <input id="inv-label" type="text" placeholder="Ex. Playtesteurs Genève" />
+          </div>
+          <div>
+            <label for="inv-max">Limite d'utilisations (0 = illimité)</label>
+            <input id="inv-max" type="number" min="0" value="0" />
+          </div>
+        </div>
+        <button onclick="createInviteCode()" class="btn-teal" style="margin-bottom:14px;">+ Créer un code d'invitation</button>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Groupe</th><th>Utilisations</th><th>Actions</th></tr></thead>
+            <tbody id="invites-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LICENSES -->
+    <section id="sec-licenses" class="hidden">
+      <div class="card">
+        <h2>✨ Générer des clés de licence officielles</h2>
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div>
+            <label for="lic-pack">Pack / Extension</label>
+            <select id="lic-pack">
+              <option value="FULL">🌟 FULL — Season Pass (toutes les 4 extensions)</option>
+              <option value="SEC1">★ SEC1 — Ext. 1 Secteurs Inconnus</option>
+              <option value="CONT">⚡ CONT — Ext. 2 Contrebande &amp; Sabotage</option>
+              <option value="CMDT">❖ CMDT — Ext. 3 Commandants</option>
+              <option value="CONV">✦ CONV — Ext. 4 Grand Convoi (5–6j)</option>
+            </select>
+          </div>
+          <div>
+            <label for="lic-count">Quantité (1 à 50)</label>
+            <input id="lic-count" type="number" min="1" max="50" value="1" />
+          </div>
+          <div>
+            <label for="lic-max-act">Max activations par clé (0 = illimité)</label>
+            <input id="lic-max-act" type="number" min="0" value="0" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label for="lic-label">Client / Boutique / Note</label>
+            <input id="lic-label" type="text" placeholder="Ex. Boîte #042, Presse Suisse, Marc D." />
+          </div>
+          <div>
+            <label for="lic-custom-id">ID fixe 4 car. (optionnel, si quantité = 1)</label>
+            <input id="lic-custom-id" type="text" maxlength="4" placeholder="Ex. DEMO" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button onclick="generateLicenses()" class="btn-gold">🔑 Générer la / les clé(s)</button>
+          <button onclick="exportLicensesCSV()" class="btn-cyan">⬇ Exporter CSV</button>
+        </div>
+        <div id="lic-just-created" class="hidden" style="margin-top:12px;padding:12px;background:#091229;border:1px solid var(--teal);border-radius:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>📋 Registre des licences (<span id="lic-total-cnt">0</span>)</span>
+          <input id="lic-filter" type="text" style="max-width:260px;padding:6px 10px;font-size:12.5px;" placeholder="Rechercher clé, pack ou client…" oninput="renderLicensesTable()" />
+        </h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Clé</th><th>Pack</th><th>Destinataire</th><th>Statut</th><th>Activations</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="licenses-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: EXTENSIONS -->
+    <section id="sec-extensions" class="hidden">
+      <div class="card">
+        <h2>
+          <span>🧩 Gestion globale des 4 extensions</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="setAllExtensions('free')" class="btn-sm btn-teal">🎁 Tout gratuit (Mode démo)</button>
+            <button onclick="setAllExtensions('licensed')" class="btn-sm btn-gold">🔒 Tout sous licence</button>
+          </div>
+        </h2>
+        <p style="margin:0 0 14px;font-size:13px;color:var(--muted);">
+          Choisissez si chaque extension nécessite une clé de licence, est offerte temporairement à tous (ex. salon, week-end découverte), ou est désactivée sur le site.
+        </p>
+        <div id="ext-policies-grid" class="grid-2" style="margin-bottom:14px;"></div>
+        <button onclick="saveExtensions()" class="btn-gold">💾 Appliquer les politiques d'extensions</button>
+      </div>
+    </section>
+
+    <!-- TAB 5: LIVE ROOMS -->
+    <section id="sec-rooms" class="hidden">
+      <div class="card">
+        <h2>➕ Créer un salon pré-configuré</h2>
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div>
+            <label for="rm-max">Nombre de joueurs</label>
+            <select id="rm-max">
+              <option value="2">2 joueurs</option>
+              <option value="3">3 joueurs</option>
+              <option value="4" selected>4 joueurs</option>
+              <option value="5">5 joueurs (Grand Convoi)</option>
+              <option value="6">6 joueurs (Grand Convoi)</option>
+            </select>
+          </div>
+          <div>
+            <label for="rm-planet">Planète manche 1</label>
+            <select id="rm-planet">
+              <option value="random">Aléatoire</option>
+              <option value="aurore_first">Aurore IV en manche 1</option>
+              <option value="thalassa">Thalassa</option>
+              <option value="kepler">Képler-Or</option>
+              <option value="fosse">Fosse Solaire</option>
+              <option value="eclipse">Éclipse Totale (E1)</option>
+              <option value="miroir">Planète Miroir (E1)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <label class="check-row" style="width:100%;"><input id="rm-fill-ai" type="checkbox" checked /> Compléter avec IA</label>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <label class="check-row"><input type="checkbox" class="rm-ext-chk" value="secteurs" /> ★ E1 Secteurs</label>
+          <label class="check-row"><input type="checkbox" class="rm-ext-chk" value="contrebande" /> ⚡ E2 Contrebande</label>
+          <label class="check-row"><input type="checkbox" class="rm-ext-chk" value="commandants" /> ❖ E3 Commandants</label>
+          <label class="check-row"><input type="checkbox" class="rm-ext-chk" value="convoi" /> ✦ E4 Grand Convoi</label>
+        </div>
+        <button onclick="createAdminRoom()" class="btn-teal">+ Créer le salon et copier le lien</button>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>🛰️ Salons actifs (<span id="rooms-count">0</span>)</span>
+          <span style="font-size:11.5px;color:var(--muted);font-weight:500;">Actualisation auto toutes les 5 s</span>
+        </h2>
+        <div id="rooms-list"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const EXTS_META = [
+  { id: 'secteurs',    sym: '★', col: '#126e96', name: 'E1 · Secteurs Inconnus',       desc: '6 Planètes twist + 6 Missions secrètes (+3 pts).' },
+  { id: 'contrebande', sym: '⚡', col: '#b53864', name: 'E2 · Contrebande & Sabotage',  desc: '4 Leurres (piège Contrôle +3) + 4 Contrebandiers.' },
+  { id: 'commandants', sym: '❖', col: '#7a45b8', name: 'E3 · Commandants',             desc: '6 Commandants asymétriques avec pouvoir permanent.' },
+  { id: 'convoi',      sym: '✦', col: '#d98a1c', name: 'E4 · Grand Convoi (5–6j)',     desc: 'Parties à 5 et 6 joueurs + 20 cartes renfort.' },
+];
+
+let API_BASE = '';
+let ADMIN_TOKEN = sessionStorage.getItem('astrobluff_admin_token') || '';
+let DATA = null;
+let autoTimer = null;
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function toast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show${isErr ? ' err' : ''}`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'toast'; }, 2800);
+}
+
+function defaultApiBase() {
+  const params = new URLSearchParams(window.location.search);
+  const fromQ = params.get('api');
+  if (fromQ) return fromQ.replace(/\/+$/, '');
+  const saved = localStorage.getItem('astrobluff_admin_api');
+  if (saved) return saved.replace(/\/+$/, '');
+  if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+    return window.location.origin;
+  }
+  return 'http://localhost:3000';
+}
+
+async function api(method, endpoint, body = null) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (ADMIN_TOKEN) headers['Authorization'] = `Bearer ${ADMIN_TOKEN}`;
+  const resp = await fetch(`${API_BASE}${endpoint}`, {
+    method,
+    headers,
+    body: body !== null ? JSON.stringify(body) : undefined,
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.status === 401 && endpoint !== '/api/admin/login') {
+    doLogout();
+    throw new Error('Session expirée — reconnectez-vous.');
+  }
+  if (!resp.ok || data.ok === false) {
+    throw new Error(data.error || `Erreur HTTP ${resp.status}`);
+  }
+  return data;
+}
+
+async function doLogin() {
+  API_BASE = (document.getElementById('login-api').value || defaultApiBase()).trim().replace(/\/+$/, '');
+  localStorage.setItem('astrobluff_admin_api', API_BASE);
+  const password = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-err');
+  errEl.textContent = '';
+  try {
+    const res = await api('POST', '/api/admin/login', { password });
+    ADMIN_TOKEN = res.token;
+    sessionStorage.setItem('astrobluff_admin_token', ADMIN_TOKEN);
+    document.getElementById('login-pass').value = '';
+    showApp();
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+}
+
+function doLogout() {
+  ADMIN_TOKEN = '';
+  sessionStorage.removeItem('astrobluff_admin_token');
+  clearInterval(autoTimer);
+  document.getElementById('app-view').classList.add('hidden');
+  document.getElementById('login-view').classList.remove('hidden');
+}
+
+function showApp() {
+  document.getElementById('login-view').classList.add('hidden');
+  document.getElementById('app-view').classList.remove('hidden');
+  refreshOverview();
+  clearInterval(autoTimer);
+  autoTimer = setInterval(() => {
+    if (ADMIN_TOKEN && !document.hidden) refreshOverview(true);
+  }, 5000);
+}
+
+function switchTab(name) {
+  for (const t of ['dashboard', 'access', 'licenses', 'extensions', 'rooms']) {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
+    document.getElementById(`sec-${t}`).classList.toggle('hidden', t !== name);
+  }
+}
+
+async function refreshOverview(silent = false) {
+  try {
+    const firstLoad = !DATA;
+    DATA = await api('GET', '/api/admin/overview');
+    renderDashboard();
+    renderRooms();
+    renderLicensesTable();
+    if (firstLoad || !silent) {
+      populateAccessForm();
+      renderExtensionPolicies();
+    }
+    if (!silent) toast('Données actualisées.');
+  } catch (e) {
+    if (!silent) toast(e.message, true);
+  }
+}
+
+function fmtUptime(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m} min`;
+}
+
+function renderDashboard() {
+  const { stats, access, extensions, audit, usingDefaultPassword } = DATA;
+  document.getElementById('default-pw-warn').classList.toggle('hidden', !usingDefaultPassword);
+
+  const modeLabels = { open: ['Accès ouvert', 'pill-teal'], invite_only: ['Sur invitation', 'pill-gold'], maintenance: ['Maintenance', 'pill-red'] };
+  const [mLbl, mCls] = modeLabels[access.mode] || ['Ouvert', 'pill-teal'];
+  const hdrM = document.getElementById('hdr-mode');
+  hdrM.textContent = mLbl;
+  hdrM.className = `pill ${mCls}`;
+  document.getElementById('hdr-online').textContent = `${stats.onlinePlayers} joueur${stats.onlinePlayers > 1 ? 's' : ''} · ${stats.roomsCount} salon${stats.roomsCount > 1 ? 's' : ''}`;
+
+  document.getElementById('kpi-players').textContent = stats.onlinePlayers;
+  document.getElementById('kpi-rooms-sub').textContent = `${stats.roomsCount} salon${stats.roomsCount > 1 ? 's' : ''} actif${stats.roomsCount > 1 ? 's' : ''}`;
+  document.getElementById('kpi-playing').textContent = stats.playingRooms;
+  document.getElementById('kpi-uptime').textContent = `Uptime : ${fmtUptime(stats.uptimeSec)}`;
+  document.getElementById('kpi-lic-act').textContent = stats.licensesActive;
+  document.getElementById('kpi-lic-rev').textContent = `${stats.licensesRevoked} révoquée${stats.licensesRevoked > 1 ? 's' : ''}`;
+  document.getElementById('kpi-access').textContent = mLbl;
+  const freeCnt = Object.values(extensions).filter(v => v === 'free').length;
+  document.getElementById('kpi-exts-free').textContent = `${freeCnt} ext. gratuite${freeCnt > 1 ? 's' : ''}`;
+
+  document.getElementById('audit-tbody').innerHTML = audit.length
+    ? audit.map(a => `<tr><td class="mono" style="color:var(--muted);white-space:nowrap;">${new Date(a.ts).toLocaleString('fr-CH')}</td><td><span class="pill pill-cyan">${esc(a.action)}</span></td><td>${esc(a.detail)}</td></tr>`).join('')
+    : `<tr><td colspan="3" style="color:var(--muted);">Aucune action enregistrée pour le moment.</td></tr>`;
+}
+
+// ---- ACCESS ----
+function populateAccessForm() {
+  const a = DATA.access;
+  document.getElementById('acc-mode').value = a.mode;
+  document.getElementById('acc-max-rooms').value = a.maxRooms;
+  document.getElementById('acc-solo').checked = !!a.allowSolo;
+  document.getElementById('acc-multi').checked = !!a.allowMultiplayer;
+  document.getElementById('acc-strict-lic').checked = !!a.strictLicenseRegistry;
+  document.getElementById('acc-banner').value = a.bannerMessage || '';
+  document.getElementById('acc-maint-msg').value = a.maintenanceMessage || '';
+  document.getElementById('acc-banned').value = (a.bannedNames || []).join(', ');
+  renderInvitesTable();
+}
+
+function renderInvitesTable() {
+  const list = DATA.access.inviteCodes || [];
+  document.getElementById('invites-tbody').innerHTML = list.length
+    ? list.map(c => `
+        <tr>
+          <td class="mono" style="font-weight:800;color:var(--gold);">${esc(c.code)}</td>
+          <td>${esc(c.label || '—')}</td>
+          <td class="mono">${c.uses || 0} / ${c.maxUses > 0 ? c.maxUses : '∞'}</td>
+          <td style="display:flex;gap:6px;">
+            <button onclick="copyText('${esc(c.code)}', 'Code copié !')" class="btn-sm btn-cyan">Copier</button>
+            <button onclick="deleteInvite('${esc(c.code)}')" class="btn-sm btn-red">Supprimer</button>
+          </td>
+        </tr>`).join('')
+    : `<tr><td colspan="4" style="color:var(--muted);">Aucun code d'invitation créé.</td></tr>`;
+}
+
+async function saveAccess() {
+  const banned = document.getElementById('acc-banned').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+  try {
+    await api('PUT', '/api/admin/access', {
+      mode: document.getElementById('acc-mode').value,
+      maxRooms: Number(document.getElementById('acc-max-rooms').value),
+      allowSolo: document.getElementById('acc-solo').checked,
+      allowMultiplayer: document.getElementById('acc-multi').checked,
+      strictLicenseRegistry: document.getElementById('acc-strict-lic').checked,
+      bannerMessage: document.getElementById('acc-banner').value,
+      maintenanceMessage: document.getElementById('acc-maint-msg').value,
+      bannedNames: banned,
+    });
+    toast('Politique d\'accès enregistrée !');
+    await refreshOverview(true);
+    populateAccessForm();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function createInviteCode() {
+  try {
+    await api('POST', '/api/admin/invite-codes', {
+      code: document.getElementById('inv-code').value,
+      label: document.getElementById('inv-label').value,
+      maxUses: Number(document.getElementById('inv-max').value),
+    });
+    document.getElementById('inv-code').value = '';
+    document.getElementById('inv-label').value = '';
+    toast('Code d\'invitation créé !');
+    await refreshOverview(true);
+    renderInvitesTable();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteInvite(code) {
+  try {
+    await api('DELETE', `/api/admin/invite-codes/${encodeURIComponent(code)}`);
+    toast(`Code ${code} supprimé.`);
+    await refreshOverview(true);
+    renderInvitesTable();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---- LICENSES ----
+function magicUnlockUrl(key) {
+  return `${API_BASE}/03-web/fr/jouer.html?unlock=${encodeURIComponent(key)}`;
+}
+
+async function generateLicenses() {
+  try {
+    const res = await api('POST', '/api/admin/licenses', {
+      pack: document.getElementById('lic-pack').value,
+      count: Number(document.getElementById('lic-count').value),
+      maxActivations: Number(document.getElementById('lic-max-act').value),
+      label: document.getElementById('lic-label').value,
+      customId: document.getElementById('lic-custom-id').value.trim() || null,
+    });
+    const box = document.getElementById('lic-just-created');
+    box.classList.remove('hidden');
+    box.innerHTML = `<div style="font-size:12px;color:#6ef0d3;font-weight:700;margin-bottom:6px;">✅ ${res.created.length} clé(s) générée(s) :</div>` +
+      res.created.map(r => `<div class="mono" style="font-size:13px;margin:4px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="color:var(--gold);font-weight:800;">${esc(r.key)}</span>
+        <span style="display:flex;gap:6px;">
+          <button onclick="copyText('${esc(r.key)}','Clé copiée !')" class="btn-sm">Copier clé</button>
+          <button onclick="copyText('${esc(magicUnlockUrl(r.key))}','Lien magique copié !')" class="btn-sm btn-cyan">Lien QR</button>
+        </span>
+      </div>`).join('');
+    document.getElementById('lic-custom-id').value = '';
+    toast(`${res.created.length} clé(s) créée(s) !`);
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderLicensesTable() {
+  const q = (document.getElementById('lic-filter')?.value || '').trim().toLowerCase();
+  const list = (DATA.licenses || []).filter(l =>
+    !q || l.key.toLowerCase().includes(q) || l.pack.toLowerCase().includes(q) || (l.label || '').toLowerCase().includes(q)
+  );
+  document.getElementById('lic-total-cnt').textContent = list.length;
+  document.getElementById('licenses-tbody').innerHTML = list.length
+    ? list.map(l => `
+        <tr>
+          <td class="mono" style="font-weight:800;color:${l.status === 'active' ? 'var(--gold)' : '#888'};">${esc(l.key)}</td>
+          <td><span class="pill pill-cyan">${esc(l.pack)}</span></td>
+          <td>${esc(l.label || '—')}</td>
+          <td><span class="pill ${l.status === 'active' ? 'pill-teal' : 'pill-red'}">${l.status === 'active' ? 'Active' : 'Révoquée'}</span></td>
+          <td class="mono">${l.activations || 0} / ${l.maxActivations > 0 ? l.maxActivations : '∞'}</td>
+          <td style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button onclick="copyText('${esc(l.key)}','Clé copiée !')" class="btn-sm">Copier</button>
+            <button onclick="copyText('${esc(magicUnlockUrl(l.key))}','Lien QR copié !')" class="btn-sm btn-cyan">Lien</button>
+            <button onclick="toggleLicense('${esc(l.key)}','${l.status === 'active' ? 'revoked' : 'active'}')" class="btn-sm ${l.status === 'active' ? 'btn-red' : 'btn-teal'}">${l.status === 'active' ? 'Révoquer' : 'Réactiver'}</button>
+            <button onclick="deleteLicense('${esc(l.key)}')" class="btn-sm">🗑</button>
+          </td>
+        </tr>`).join('')
+    : `<tr><td colspan="6" style="color:var(--muted);">Aucune clé de licence dans le registre.</td></tr>`;
+}
+
+async function toggleLicense(key, status) {
+  try {
+    await api('PATCH', `/api/admin/licenses/${encodeURIComponent(key)}`, { status });
+    toast(`Clé ${key} → ${status === 'active' ? 'Active' : 'Révoquée'}`);
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteLicense(key) {
+  if (!confirm(`Supprimer définitivement la clé ${key} du registre ?`)) return;
+  try {
+    await api('DELETE', `/api/admin/licenses/${encodeURIComponent(key)}`);
+    toast(`Clé ${key} supprimée.`);
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+function exportLicensesCSV() {
+  const rows = [['Cle', 'Pack', 'Destinataire', 'Statut', 'Activations', 'MaxActivations', 'CreeLe', 'LienMagique']];
+  for (const l of (DATA.licenses || [])) {
+    rows.push([l.key, l.pack, (l.label || '').replace(/"/g, '""'), l.status, l.activations || 0, l.maxActivations || 0, l.createdAt, magicUnlockUrl(l.key)]);
+  }
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `astrobluff-licences-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+}
+
+// ---- EXTENSIONS ----
+function renderExtensionPolicies() {
+  const pol = DATA.extensions || {};
+  document.getElementById('ext-policies-grid').innerHTML = EXTS_META.map(ex => `
+    <div class="ext-pol-card">
+      <div class="ext-pol-head">
+        <div class="ext-pol-title"><span class="ext-badge-sym" style="background:${ex.col};">${ex.sym}</span>${ex.name}</div>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);">${ex.desc}</div>
+      <select id="ext-pol-${ex.id}">
+        <option value="licensed" ${pol[ex.id] === 'licensed' ? 'selected' : ''}>🔒 Licence requise (standard)</option>
+        <option value="free"     ${pol[ex.id] === 'free'     ? 'selected' : ''}>🎁 Gratuit / Ouvert à tous</option>
+        <option value="disabled" ${pol[ex.id] === 'disabled' ? 'selected' : ''}>⛔ Désactivée sur le site</option>
+      </select>
+    </div>
+  `).join('');
+}
+
+function setAllExtensions(mode) {
+  for (const ex of EXTS_META) {
+    const sel = document.getElementById(`ext-pol-${ex.id}`);
+    if (sel) sel.value = mode;
+  }
+  saveExtensions();
+}
+
+async function saveExtensions() {
+  const body = {};
+  for (const ex of EXTS_META) body[ex.id] = document.getElementById(`ext-pol-${ex.id}`).value;
+  try {
+    await api('PUT', '/api/admin/extensions', body);
+    toast('Politiques des extensions appliquées !');
+    await refreshOverview(true);
+    renderExtensionPolicies();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---- ROOMS ----
+function renderRooms() {
+  const list = DATA.rooms || [];
+  document.getElementById('rooms-count').textContent = list.length;
+  const el = document.getElementById('rooms-list');
+  if (!list.length) {
+    el.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:0;">Aucun salon actif pour le moment.</p>`;
+    return;
+  }
+  el.innerHTML = list.map(r => {
+    const invUrl = `${API_BASE}/03-web/fr/jouer.html?room=${r.code}`;
+    const membersHtml = r.members.length
+      ? r.members.map(m => `
+          <span class="member-chip">
+            <span class="dot ${m.connected ? 'dot-on' : 'dot-off'}"></span>
+            ${esc(m.name)}${m.isHost ? ' 👑' : ''}
+            <button onclick="kickFromRoom('${r.code}', ${m.idx})" style="padding:1px 6px;font-size:10px;border-radius:999px;" class="btn-red">✕</button>
+          </span>`).join('')
+      : `<span style="font-size:12px;color:var(--muted);">En attente du premier joueur…</span>`;
+
+    return `
+      <div class="room-card">
+        <div class="room-head">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="room-code">${r.code}</span>
+            <span class="pill ${r.status === 'playing' ? 'pill-teal' : 'pill-gold'}">${r.status === 'playing' ? `En jeu · Manche ${r.round}` : 'Salle d\'attente'}</span>
+            <span class="pill">${r.members.length}/${r.opts.maxPlayers} humains${r.opts.fillWithAI ? ' + IA' : ''}</span>
+            ${r.opts.activeExts.length ? `<span class="pill pill-cyan">Ext: ${esc(r.opts.activeExts.join(', '))}</span>` : ''}
+            <span style="font-size:11.5px;color:var(--muted);">Inactif : ${r.idleSec}s</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button onclick="copyText('${esc(invUrl)}', 'Lien du salon ${r.code} copié !')" class="btn-sm btn-cyan">📋 Lien</button>
+            <button onclick="announceRoom('${r.code}')" class="btn-sm btn-gold">📢 Annonce</button>
+            <button onclick="closeRoom('${r.code}')" class="btn-sm btn-red">Fermer</button>
+          </div>
+        </div>
+        <div class="member-chips">${membersHtml}</div>
+      </div>`;
+  }).join('');
+}
+
+async function createAdminRoom() {
+  const activeExts = [...document.querySelectorAll('.rm-ext-chk:checked')].map(c => c.value);
+  try {
+    const res = await api('POST', '/api/admin/rooms', {
+      maxPlayers: Number(document.getElementById('rm-max').value),
+      planetChoice: document.getElementById('rm-planet').value,
+      fillWithAI: document.getElementById('rm-fill-ai').checked,
+      activeExts,
+    });
+    const url = `${API_BASE}/03-web/fr/jouer.html?room=${res.room.code}`;
+    copyText(url, `Salon ${res.room.code} créé et lien copié !`);
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function announceRoom(code) {
+  const msg = prompt(`Message administrateur à envoyer au salon ${code} :`);
+  if (!msg || !msg.trim()) return;
+  try {
+    await api('POST', `/api/admin/rooms/${code}/announce`, { message: msg.trim() });
+    toast(`Annonce envoyée au salon ${code} !`);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function broadcastAll() {
+  const inp = document.getElementById('dash-broadcast');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  try {
+    const res = await api('POST', '/api/admin/rooms/ALL/announce', { message: msg });
+    inp.value = '';
+    toast(`Annonce diffusée à ${res.deliveredRooms} salon(s) !`);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function kickFromRoom(code, idx) {
+  if (!confirm(`Expulser ce joueur du salon ${code} ?`)) return;
+  try {
+    await api('POST', `/api/admin/rooms/${code}/kick`, { idx });
+    toast('Joueur expulsé.');
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function closeRoom(code) {
+  if (!confirm(`Fermer définitivement le salon ${code} ?`)) return;
+  try {
+    await api('DELETE', `/api/admin/rooms/${code}`);
+    toast(`Salon ${code} fermé.`);
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+function copyText(text, okMsg) {
+  navigator.clipboard?.writeText(text).then(() => toast(okMsg)).catch(() => prompt('Copier :', text));
+}
+
+// Init
+API_BASE = defaultApiBase();
+document.getElementById('login-api').value = API_BASE;
+if (ADMIN_TOKEN) {
+  showApp();
+}
+</script>
+</body>
+</html>
