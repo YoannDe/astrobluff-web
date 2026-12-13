@@ -227,6 +227,9 @@
       if (saved) return saved.trim();
     } catch (_) {}
     if (DEFAULT_WS_URL) return DEFAULT_WS_URL;
+    if (window.location.hostname && window.location.hostname.endsWith('.netlify.app')) {
+      return 'wss://astrobluff-multiplayer.onrender.com/ws';
+    }
     if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       return `${proto}//${window.location.host}/ws`;

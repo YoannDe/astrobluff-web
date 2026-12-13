@@ -79,11 +79,17 @@ async function runTests() {
     assert.strictEqual(hJson.ok, true);
     assert.strictEqual(hJson.version, '0.7');
 
-    for (const p of ['/03-web/fr/jouer.html', '/03-web/en/play.html', '/03-web/admin.html', '/03-web/multiplayer.js', '/assets/web/art_colon.jpg']) {
+    for (const p of ['/03-web/index.html', '/03-web/fr/jouer.html', '/03-web/en/play.html', '/03-web/admin.html', '/03-web/multiplayer.js', '/assets/web/art_colon.jpg', '/assets/web/gamme_3d.jpg', '/assets/web/integrale_3d.jpg']) {
       const r = await fetch(baseHttp + p);
       assert.strictEqual(r.status, 200, `Expected 200 for ${p}, got ${r.status}`);
     }
-    console.log('✓ HTTP /health & static assets verified');
+    const rootRedir = await fetch(`${baseHttp}/`, { redirect: 'manual' });
+    assert.strictEqual(rootRedir.status, 302);
+    assert.strictEqual(rootRedir.headers.get('location'), '/03-web/index.html');
+    const roomRedir = await fetch(`${baseHttp}/?room=K7M4`, { redirect: 'manual' });
+    assert.strictEqual(roomRedir.status, 302);
+    assert.strictEqual(roomRedir.headers.get('location'), '/03-web/fr/jouer.html?room=K7M4');
+    console.log('✓ HTTP /health, landing redirects & static assets verified');
 
     // 2. Create room + Join room (2 humans + 1 AI bot, all expansions)
     const c1 = await connectClient(wsUrl);
@@ -404,6 +410,45 @@ async function runTests() {
 
     await pAdm.close();
     console.log('✓ Admin Console API (auth, licenses, revocations, extensions, invite-only, bans & rooms) verified');
+
+    // 10b. Waitlist / Pre-order API + Admin management
+    const badWl = await fetch(`${baseHttp}/api/waitlist`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'not-an-email', edition: 'integrale' }),
+    });
+    assert.strictEqual(badWl.status, 400);
+
+    const okWl = await (await fetch(`${baseHttp}/api/waitlist`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'Alex@Exemple.CH', name: 'Alex', quantity: 2, edition: 'integrale', note: 'Genève', lang: 'fr' }),
+    })).json();
+    assert.strictEqual(okWl.ok, true);
+    assert.strictEqual(okWl.updated, false);
+    assert.strictEqual(okWl.entry.email, 'alex@exemple.ch');
+    assert.strictEqual(okWl.entry.quantity, 2);
+
+    const dupWl = await (await fetch(`${baseHttp}/api/waitlist`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'alex@exemple.ch', quantity: 3, edition: 'pro' }),
+    })).json();
+    assert.strictEqual(dupWl.ok, true);
+    assert.strictEqual(dupWl.updated, true);
+    assert.strictEqual(dupWl.entry.id, okWl.entry.id);
+    assert.strictEqual(dupWl.entry.quantity, 3);
+    assert.strictEqual(dupWl.entry.edition, 'pro');
+
+    const ovWl = await (await fetch(`${baseHttp}/api/admin/overview`, { headers: authH })).json();
+    assert.strictEqual(ovWl.stats.waitlistCount, 1);
+    assert.strictEqual(ovWl.waitlist.length, 1);
+    assert.strictEqual(ovWl.waitlist[0].email, 'alex@exemple.ch');
+
+    const delWl = await (await fetch(`${baseHttp}/api/admin/waitlist/${encodeURIComponent(okWl.entry.id)}`, {
+      method: 'DELETE', headers: authH,
+    })).json();
+    assert.strictEqual(delWl.ok, true);
+    const ovWlAfter = await (await fetch(`${baseHttp}/api/admin/overview`, { headers: authH })).json();
+    assert.strictEqual(ovWlAfter.stats.waitlistCount, 0);
+    console.log('✓ Pre-order waitlist API (validation, dedup, admin listing & delete) verified');
 
     // 11. Durcissement sécurité : anti brute-force (x-forwarded-for falsifié ignoré), limiteur public, mot de passe prod
     let lockedOut = false;

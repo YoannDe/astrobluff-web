@@ -95,6 +95,7 @@ function defaultStore() {
       convoi: 'licensed',
     },
     licenses: [],
+    waitlist: [],
     audit: [],
   };
 }
@@ -130,6 +131,7 @@ class AdminManager {
           access: { ...def.access, ...(raw.access || {}) },
           extensions: { ...def.extensions, ...(raw.extensions || {}) },
           licenses: Array.isArray(raw.licenses) ? raw.licenses : [],
+          waitlist: Array.isArray(raw.waitlist) ? raw.waitlist : [],
           audit: Array.isArray(raw.audit) ? raw.audit : [],
         };
       }
@@ -449,6 +451,60 @@ class AdminManager {
     }
     this.logAudit('EXTENSIONS_UPDATE', Object.entries(this.store.extensions).map(([k, v]) => `${k}:${v}`).join(', '));
     return this.store.extensions;
+  }
+
+  // ---- LISTE DE PRÉCOMMANDE / WAITLIST VIP ----
+  addWaitlistEntry({ email, name = '', quantity = 1, edition = 'integrale', note = '', lang = 'fr' } = {}) {
+    const cleanEmail = String(email || '').trim().toLowerCase().slice(0, 120);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      return { ok: false, error: 'Adresse e-mail invalide.' };
+    }
+    const validEditions = ['integrale', 'base', 'pack4', 'ext_unit', 'pro'];
+    const cleanEdition = validEditions.includes(edition) ? edition : 'integrale';
+    const cleanQty = Math.max(1, Math.min(500, Math.round(Number(quantity) || 1)));
+    const cleanName = String(name || '').trim().slice(0, 60);
+    const cleanNote = String(note || '').trim().slice(0, 300);
+    const cleanLang = lang === 'en' ? 'en' : 'fr';
+    const now = new Date().toISOString();
+
+    const existing = this.store.waitlist.find(w => w.email === cleanEmail);
+    if (existing) {
+      if (cleanName) existing.name = cleanName;
+      existing.quantity = cleanQty;
+      existing.edition = cleanEdition;
+      if (cleanNote) existing.note = cleanNote;
+      existing.lang = cleanLang;
+      existing.updatedAt = now;
+      this.logAudit('WAITLIST_UPDATE', `${cleanEmail} (${cleanEdition} ×${cleanQty})`);
+      return { ok: true, entry: existing, updated: true };
+    }
+
+    if (this.store.waitlist.length >= 5000) {
+      return { ok: false, error: 'Liste temporairement complète — écrivez à contact@astrobluff.ch.' };
+    }
+    const entry = {
+      id: `WL-${randomAlpha(6)}`,
+      email: cleanEmail,
+      name: cleanName,
+      quantity: cleanQty,
+      edition: cleanEdition,
+      note: cleanNote,
+      lang: cleanLang,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.store.waitlist.unshift(entry);
+    this.logAudit('WAITLIST_ADD', `${cleanEmail} (${cleanEdition} ×${cleanQty})`);
+    return { ok: true, entry, updated: false };
+  }
+
+  deleteWaitlistEntry(id) {
+    const clean = String(id || '').trim().toUpperCase();
+    const before = this.store.waitlist.length;
+    this.store.waitlist = this.store.waitlist.filter(w => w.id !== clean);
+    if (this.store.waitlist.length === before) return false;
+    this.logAudit('WAITLIST_DELETE', clean);
+    return true;
   }
 }
 

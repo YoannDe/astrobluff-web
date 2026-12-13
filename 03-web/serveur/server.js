@@ -584,6 +584,19 @@ function createAstroBluffServer(options = {}) {
       }
     }
 
+    if (pathname === '/api/waitlist' && method === 'POST') {
+      if (!admin.rateLimit('waitlist', clientIp(req), 10, 60 * 1000)) {
+        return sendJson(res, 429, { ok: false, error: 'Trop de requêtes. Réessayez dans une minute.' });
+      }
+      try {
+        const body = await readJsonBody(req);
+        const r = admin.addWaitlistEntry(body || {});
+        return sendJson(res, r.ok ? 200 : 400, r);
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: e.message });
+      }
+    }
+
     // ---- API ADMIN ----
     if (pathname === '/api/admin/login' && method === 'POST') {
       try {
@@ -624,11 +637,13 @@ function createAstroBluffServer(options = {}) {
               onlinePlayers,
               licensesActive,
               licensesRevoked,
+              waitlistCount: admin.store.waitlist.length,
               uptimeSec: Math.floor((Date.now() - admin.startedAt) / 1000),
             },
             access: admin.store.access,
             extensions: admin.store.extensions,
             licenses: admin.store.licenses,
+            waitlist: admin.store.waitlist,
             rooms: roomList,
             audit: admin.store.audit.slice(0, 40),
           });
@@ -766,13 +781,27 @@ function createAstroBluffServer(options = {}) {
           return sendJson(res, 200, { ok: true });
         }
 
+        const wlDelMatch = pathname.match(/^\/api\/admin\/waitlist\/([^/]+)$/);
+        if (wlDelMatch && method === 'DELETE') {
+          const deleted = admin.deleteWaitlistEntry(wlDelMatch[1]);
+          return sendJson(res, deleted ? 200 : 404, { ok: deleted });
+        }
+
         return sendJson(res, 404, { ok: false, error: 'Route admin inconnue.' });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
       }
     }
 
-    if (pathname === '/' || pathname === '/fr' || pathname === '/fr/') {
+    if (pathname === '/') {
+      const target = (urlObj.searchParams.has('room') || urlObj.searchParams.has('unlock'))
+        ? '/03-web/fr/jouer.html'
+        : '/03-web/index.html';
+      res.writeHead(302, { Location: target + (urlObj.search || '') });
+      res.end();
+      return;
+    }
+    if (pathname === '/fr' || pathname === '/fr/') {
       res.writeHead(302, { Location: '/03-web/fr/jouer.html' + (urlObj.search || '') });
       res.end();
       return;
@@ -859,6 +888,7 @@ if (require.main === module) {
   const srv = createAstroBluffServer();
   srv.httpServer.listen(PORT, HOST, () => {
     console.log(`🚀 AstroBluff Serveur Multijoueur & Admin v0.7 actif sur http://localhost:${PORT}`);
+    console.log(`   • Vitrine : http://localhost:${PORT}/`);
     console.log(`   • Jeu FR  : http://localhost:${PORT}/03-web/fr/jouer.html`);
     console.log(`   • Game EN : http://localhost:${PORT}/03-web/en/play.html`);
     console.log(`   • Admin   : http://localhost:${PORT}/admin`);

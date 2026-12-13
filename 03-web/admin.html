@@ -202,6 +202,7 @@
         <span id="hdr-online" class="pill pill-cyan">0 joueur</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <a href="index.html" target="_blank" class="pill">🏠 Vitrine</a>
         <a href="fr/jouer.html" target="_blank" class="pill">🎮 Ouvrir Jeu FR</a>
         <a href="en/play.html" target="_blank" class="pill">🎮 Open Game EN</a>
         <button onclick="refreshOverview()" class="btn-sm btn-cyan">↻ Actualiser</button>
@@ -219,6 +220,7 @@
       <button id="tab-licenses"   class="tab-btn"        onclick="switchTab('licenses')">🔑 Licences</button>
       <button id="tab-extensions" class="tab-btn"        onclick="switchTab('extensions')">🧩 Extensions</button>
       <button id="tab-rooms"      class="tab-btn"        onclick="switchTab('rooms')">🛰️ Salons en direct</button>
+      <button id="tab-waitlist"   class="tab-btn"        onclick="switchTab('waitlist')">📬 Précommandes (<span id="tab-wl-cnt">0</span>)</button>
     </div>
 
     <!-- TAB 1: DASHBOARD -->
@@ -243,6 +245,11 @@
           <div class="kpi-lbl">Politique d'accès</div>
           <div id="kpi-access" class="kpi-val" style="font-size:20px;margin-top:8px;">Ouvert</div>
           <div id="kpi-exts-free" class="kpi-sub">0 ext. gratuite</div>
+        </div>
+        <div class="kpi" style="cursor:pointer;" onclick="switchTab('waitlist')">
+          <div class="kpi-lbl">Précommandes VIP</div>
+          <div id="kpi-wl-cnt" class="kpi-val">0</div>
+          <div id="kpi-wl-units" class="kpi-sub">0 boîte estimée</div>
         </div>
       </div>
 
@@ -458,6 +465,27 @@
         <div id="rooms-list"></div>
       </div>
     </section>
+
+    <!-- TAB 6: WAITLIST / PRE-ORDERS -->
+    <section id="sec-waitlist" class="hidden">
+      <div class="card">
+        <h2>
+          <span>📬 Liste de précommande &amp; contacts VIP (<span id="wl-total-cnt">0</span> · <span id="wl-total-units">0</span> boîte(s))</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="wl-filter" type="text" style="max-width:240px;padding:6px 10px;font-size:12.5px;" placeholder="Rechercher e-mail, nom, édition…" oninput="renderWaitlistTable()" />
+            <button onclick="exportWaitlistCSV()" class="btn-sm btn-cyan">⬇ Exporter CSV</button>
+          </div>
+        </h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>E-mail</th><th>Nom / Boutique</th><th>Édition</th><th>Qté</th><th>Message</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="waitlist-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -555,7 +583,7 @@ function showApp() {
 }
 
 function switchTab(name) {
-  for (const t of ['dashboard', 'access', 'licenses', 'extensions', 'rooms']) {
+  for (const t of ['dashboard', 'access', 'licenses', 'extensions', 'rooms', 'waitlist']) {
     document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
     document.getElementById(`sec-${t}`).classList.toggle('hidden', t !== name);
   }
@@ -568,6 +596,7 @@ async function refreshOverview(silent = false) {
     renderDashboard();
     renderRooms();
     renderLicensesTable();
+    renderWaitlistTable();
     if (firstLoad || !silent) {
       populateAccessForm();
       renderExtensionPolicies();
@@ -603,6 +632,11 @@ function renderDashboard() {
   document.getElementById('kpi-access').textContent = mLbl;
   const freeCnt = Object.values(extensions).filter(v => v === 'free').length;
   document.getElementById('kpi-exts-free').textContent = `${freeCnt} ext. gratuite${freeCnt > 1 ? 's' : ''}`;
+  const wl = DATA.waitlist || [];
+  const wlUnits = wl.reduce((acc, w) => acc + (Number(w.quantity) || 1), 0);
+  document.getElementById('kpi-wl-cnt').textContent = wl.length;
+  document.getElementById('kpi-wl-units').textContent = `${wlUnits} boîte${wlUnits > 1 ? 's' : ''} estimée${wlUnits > 1 ? 's' : ''}`;
+  document.getElementById('tab-wl-cnt').textContent = wl.length;
 
   document.getElementById('audit-tbody').innerHTML = audit.length
     ? audit.map(a => `<tr><td class="mono" style="color:var(--muted);white-space:nowrap;">${new Date(a.ts).toLocaleString('fr-CH')}</td><td><span class="pill pill-cyan">${esc(a.action)}</span></td><td>${esc(a.detail)}</td></tr>`).join('')
@@ -899,6 +933,72 @@ async function closeRoom(code) {
 
 function copyText(text, okMsg) {
   navigator.clipboard?.writeText(text).then(() => toast(okMsg)).catch(() => prompt('Copier :', text));
+}
+
+// ---- WAITLIST / PRÉCOMMANDES ----
+const EDITION_LABELS = {
+  integrale: 'Édition Intégrale (44,90)',
+  base: 'Jeu de base (22,90)',
+  pack4: 'Pack 4 Ext. (24,90)',
+  ext_unit: 'Ext. à l\'unité (9,90)',
+  pro: 'Boutique / Éditeur',
+};
+
+function renderWaitlistTable() {
+  const q = (document.getElementById('wl-filter')?.value || '').trim().toLowerCase();
+  const all = DATA.waitlist || [];
+  const list = all.filter(w =>
+    !q ||
+    (w.email || '').toLowerCase().includes(q) ||
+    (w.name || '').toLowerCase().includes(q) ||
+    (w.edition || '').toLowerCase().includes(q) ||
+    (w.note || '').toLowerCase().includes(q)
+  );
+  const units = list.reduce((acc, w) => acc + (Number(w.quantity) || 1), 0);
+  document.getElementById('wl-total-cnt').textContent = list.length;
+  document.getElementById('wl-total-units').textContent = units;
+  document.getElementById('waitlist-tbody').innerHTML = list.length
+    ? list.map(w => `
+        <tr>
+          <td class="mono" style="color:var(--muted);white-space:nowrap;">${new Date(w.updatedAt || w.createdAt).toLocaleString('fr-CH')}</td>
+          <td style="font-weight:700;color:var(--gold);">${esc(w.email)} <span class="pill" style="font-size:10px;padding:1px 6px;">${esc((w.lang || 'fr').toUpperCase())}</span></td>
+          <td>${esc(w.name || '—')}</td>
+          <td><span class="pill ${w.edition === 'pro' ? 'pill-gold' : 'pill-cyan'}">${esc(EDITION_LABELS[w.edition] || w.edition)}</span></td>
+          <td class="mono" style="font-weight:800;">${Number(w.quantity) || 1}</td>
+          <td style="max-width:260px;color:var(--muted);">${esc(w.note || '—')}</td>
+          <td style="display:flex;gap:5px;">
+            <button onclick="copyText('${esc(w.email)}','E-mail copié !')" class="btn-sm">Copier</button>
+            <button onclick="deleteWaitlistEntry('${esc(w.id)}')" class="btn-sm btn-red">🗑</button>
+          </td>
+        </tr>`).join('')
+    : `<tr><td colspan="7" style="color:var(--muted);">Aucune inscription en précommande pour le moment.</td></tr>`;
+}
+
+async function deleteWaitlistEntry(id) {
+  if (!confirm('Supprimer cette inscription de la liste de précommande ?')) return;
+  try {
+    await api('DELETE', `/api/admin/waitlist/${encodeURIComponent(id)}`);
+    toast('Inscription supprimée.');
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+function exportWaitlistCSV() {
+  const rows = [['ID', 'Date', 'Email', 'Nom', 'Edition', 'Quantite', 'Langue', 'Message']];
+  for (const w of (DATA.waitlist || [])) {
+    rows.push([
+      w.id, w.updatedAt || w.createdAt, w.email,
+      (w.name || '').replace(/"/g, '""'),
+      w.edition, w.quantity || 1, w.lang || 'fr',
+      (w.note || '').replace(/"/g, '""'),
+    ]);
+  }
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `astrobluff-precommandes-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
 }
 
 // Init

@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AstroBluff — Le jeu de cartes spatial de collection, pari et bluff</title>
+  <meta name="description" content="AstroBluff : jeu de cartes de collection, prise de risque et bluff pour 2 à 6 joueurs (20 min, 10+). Jouez gratuitement en ligne (solo ou multijoueur) et réservez votre boîte." />
+  <style>
+    :root {
+      --bg: #070d1f;
+      --bg2: #0f1b3b;
+      --panel: #132145;
+      --panel2: #1a2d5c;
+      --border: #2a427a;
+      --text: #f4f7fd;
+      --muted: #9ab0d6;
+      --gold: #e5b842;
+      --gold2: #f6d57a;
+      --cyan: #54c5d9;
+      --teal: #1ca68a;
+      --red: #d94841;
+      --purple: #9b59d0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 18% 8%, #1a2e63 0%, #091229 48%, #050a17 100%);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+
+    /* NAV */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(7, 13, 31, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(42, 66, 122, 0.55);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 12px 0;
+    }
+    .logo {
+      font-size: 20px; font-weight: 900; letter-spacing: 2px; color: var(--gold);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .logo-badge {
+      font-size: 10px; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(84, 197, 217, 0.15); border: 1px solid var(--cyan); color: var(--cyan);
+    }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+    .nav-links a:hover { color: #fff; }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 20px; border-radius: 11px; font-weight: 800; font-size: 14px;
+      border: 1px solid var(--border); background: var(--panel2); color: #fff;
+      cursor: pointer; transition: transform 130ms ease, filter 130ms ease, box-shadow 130ms ease;
+    }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold2), var(--gold), #c7901c);
+      color: #091024; border-color: #fae096;
+      box-shadow: 0 8px 24px rgba(229, 184, 66, 0.25);
+    }
+    .btn-teal {
+      background: linear-gradient(135deg, #22bf9f, var(--teal));
+      color: #fff; border-color: #5ef0d0;
+    }
+    .btn-sm { padding: 7px 13px; font-size: 12.5px; border-radius: 9px; }
+
+    .lang-switch {
+      display: inline-flex; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 9px; padding: 2px;
+    }
+    .lang-switch button {
+      border: none; background: transparent; color: var(--muted); font-weight: 800;
+      font-size: 11.5px; padding: 5px 9px; border-radius: 7px; cursor: pointer;
+    }
+    .lang-switch button.active { background: var(--gold); color: #091024; }
+
+    /* HERO */
+    .hero { padding: 54px 0 46px; }
+    .hero-grid {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 36px; align-items: center;
+    }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 12px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
+      color: var(--cyan); background: rgba(84,197,217,0.12); border: 1px solid rgba(84,197,217,0.45);
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 14px; font-size: clamp(34px, 5vw, 56px); line-height: 1.06;
+      font-weight: 900; letter-spacing: -0.5px;
+    }
+    .hero h1 span { color: var(--gold); }
+    .hero-sub { font-size: 17px; color: #cbd8f2; margin: 0 0 22px; max-width: 560px; }
+    .hero-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+    .pill {
+      padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      background: var(--panel); border: 1px solid var(--border); color: var(--gold2);
+    }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+    .hero-note { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+
+    .hero-visual {
+      position: relative; display: flex; justify-content: center; align-items: center;
+      min-height: 360px;
+    }
+    .hero-glow {
+      position: absolute; width: 320px; height: 320px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(229,184,66,0.28), rgba(84,197,217,0.12) 55%, transparent 72%);
+      filter: blur(18px);
+    }
+    .hero-box-img {
+      position: relative; z-index: 2; width: 270px; border-radius: 18px;
+      border: 2px solid rgba(229,184,66,0.75);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6), 0 0 36px rgba(229,184,66,0.16);
+      transform: rotate(-3deg);
+    }
+    .float-card {
+      position: absolute; z-index: 3; width: 112px; border-radius: 12px;
+      border: 2px solid var(--cyan); box-shadow: 0 14px 32px rgba(0,0,0,0.55);
+    }
+    .fc-1 { top: 14px; right: 14px; transform: rotate(9deg); border-color: #d94841; }
+    .fc-2 { bottom: 10px; left: 8px; transform: rotate(-11deg); border-color: var(--teal); }
+
+    /* SECTIONS */
+    section { padding: 48px 0; }
+    .sec-head { text-align: center; max-width: 700px; margin: 0 auto 30px; }
+    .sec-head h2 { margin: 0 0 8px; font-size: clamp(24px, 3.4vw, 34px); color: var(--gold); }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card {
+      background: linear-gradient(180deg, rgba(24,41,85,0.86), rgba(15,26,56,0.94));
+      border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+    }
+    .step-num {
+      width: 34px; height: 34px; border-radius: 10px; display: inline-flex;
+      align-items: center; justify-content: center; font-weight: 900; font-size: 16px;
+      margin-bottom: 12px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 18px; color: #fff; }
+    .card p { margin: 0; font-size: 14px; color: #c4d3ee; }
+
+    /* SHOWCASE GAMME */
+    .showcase-img {
+      width: 100%; border-radius: 18px; border: 1px solid var(--border);
+      box-shadow: 0 20px 55px rgba(0,0,0,0.5); margin-bottom: 24px;
+    }
+    .price-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .sku-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 15px;
+      padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    .sku-card.featured {
+      border-color: var(--gold);
+      background: linear-gradient(180deg, rgba(35,54,104,0.95), rgba(16,27,58,0.98));
+      box-shadow: 0 12px 32px rgba(229,184,66,0.14);
+    }
+    .sku-tag { font-size: 11px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.6px; }
+    .sku-card h3 { margin: 4px 0 6px; font-size: 17px; color: #fff; }
+    .sku-card p { margin: 0; font-size: 13px; color: var(--muted); }
+    .sku-price { font-size: 24px; font-weight: 900; color: var(--gold); margin-top: 8px; }
+    .sku-price small { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+    /* ART STRIP */
+    .art-strip {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-top: 26px;
+    }
+    .art-tile {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; text-align: center;
+    }
+    .art-tile img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+    .art-tile span { display: block; padding: 6px; font-size: 11.5px; font-weight: 700; color: #dbe6fa; }
+
+    /* WAITLIST / PREORDER FORM */
+    .waitlist-box {
+      background: linear-gradient(135deg, rgba(22,38,82,0.96), rgba(11,20,46,0.98));
+      border: 1.5px solid rgba(229,184,66,0.65); border-radius: 20px;
+      padding: 32px; display: grid; grid-template-columns: 1fr 1.05fr; gap: 28px; align-items: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .field input, .field select, .field textarea {
+      width: 100%; background: #081026; color: #fff; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 14px; font-family: inherit;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--cyan); }
+    .wl-msg { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; display: none; }
+    .wl-msg.ok { display: block; background: rgba(28,166,138,0.18); border: 1px solid var(--teal); color: #7af2d8; }
+    .wl-msg.err { display: block; background: rgba(217,72,65,0.18); border: 1px solid var(--red); color: #ffb3ae; }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid rgba(42,66,122,0.45);
+      padding: 28px 0 40px; color: var(--muted); font-size: 13px;
+    }
+    .foot-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
+    .foot-links a:hover { color: var(--gold); }
+
+    @media (max-width: 920px) {
+      .hero-grid, .waitlist-box { grid-template-columns: 1fr; }
+      .price-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: 1fr; }
+      .art-strip { grid-template-columns: repeat(3, 1fr); }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 560px) {
+      .price-grid, .form-grid { grid-template-columns: 1fr; }
+      .hero-box-img { width: 220px; }
+      .float-card { width: 88px; }
+      .waitlist-box { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a href="#" class="logo">ASTROBLUFF <span class="logo-badge">v0.7</span></a>
+    <nav class="nav-links">
+      <a href="#concept" data-i18n="navConcept">Le jeu</a>
+      <a href="#gamme" data-i18n="navRange">La gamme</a>
+      <a href="#precommande" data-i18n="navPreorder">Précommander</a>
+    </nav>
+    <div class="nav-right">
+      <div class="lang-switch">
+        <button id="btn-fr" class="active" onclick="setLang('fr')">FR</button>
+        <button id="btn-en" onclick="setLang('en')">EN</button>
+      </div>
+      <a id="nav-play-link" href="fr/jouer.html" class="btn btn-gold btn-sm" data-i18n="navPlay">🎮 Jouer</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="kicker" data-i18n="kicker">🇨🇭 Création suisse · Jeu de cartes spatial</div>
+        <h1 data-i18n-html="heroTitle">Collection, pari et <span>bluff</span> sur le Sas scellé !</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          Posez une carte face cachée et annoncez ce que vous voulez… vérité ou gros piège ! Vos amis oseront-ils parier à l'aveugle pour +2 en Bluff, ou crier « Contrôle ! » pour vous démasquer ?
+        </p>
+        <div class="hero-pills">
+          <span class="pill" data-i18n="pPlayers">👥 2–4 joueurs (jusqu'à 6)</span>
+          <span class="pill" data-i18n="pTime">⏱ 20 minutes</span>
+          <span class="pill" data-i18n="pAge">🎯 Dès 10 ans</span>
+          <span class="pill" data-i18n="pEasy">⚡ Expliqué en 2 min</span>
+        </div>
+        <div class="hero-cta">
+          <a id="hero-play-link" href="fr/jouer.html" class="btn btn-gold" data-i18n="ctaPlay">🎮 Jouer gratuitement en ligne</a>
+          <a href="#precommande" class="btn btn-teal" data-i18n="ctaPreorder">🚀 Précommander / Liste VIP</a>
+        </div>
+        <div class="hero-note" data-i18n="heroNote">
+          Jouable sans inscription sur téléphone &amp; ordinateur : Solo contre l'IA ou Multijoueur temps réel par lien d'invitation.
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="hero-glow"></div>
+        <img class="hero-box-img" src="../assets/web/box_cover.jpg" alt="Boîte AstroBluff" onerror="this.src='assets/web/box_cover.jpg'">
+        <img class="float-card fc-1" src="../assets/web/art_avarie.jpg" alt="Carte Avarie" onerror="this.src='assets/web/art_avarie.jpg'">
+        <img class="float-card fc-2" src="../assets/web/planet_thalassa.jpg" alt="Planète Thalassa" onerror="this.src='assets/web/planet_thalassa.jpg'">
+      </div>
+    </div>
+  </section>
+
+  <!-- CONCEPT EN 30 SECONDES -->
+  <section id="concept">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 data-i18n="secConceptTitle">Comment ça se joue en 30 secondes</h2>
+        <p data-i18n="secConceptSub">Un jeu vif à la croisée de la collection tactique et du poker menteur — zéro temps mort, des retournements jusqu'au dernier tour.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="step-num" style="background:#1a4d8c;color:#fff;">1</div>
+          <h3 data-i18n="s1Title">Remplissez votre soute</h3>
+          <p data-i18n="s1Text">Collectez Colons, Habitats, Minerais et Terraformeurs pour bâtir votre score et décrocher la Colonie autonome… tout en évitant les Avaries (−2 pts chacune en fin de manche) !</p>
+        </div>
+        <div class="card">
+          <div class="step-num" style="background:#c4342d;color:#fff;">2</div>
+          <h3 data-i18n="s2Title">Bluffez sur le Sas scellé</h3>
+          <p data-i18n="s2Text">Toute carte posée face cachée s'accompagne d'une annonce libre. Vos rivaux choisissent : parier à l'aveugle (+2 Bluff, au risque de votre « Piège ! » d'Avarie) ou crier « Contrôle ! » (+2/−2 si mensonge).</p>
+        </div>
+        <div class="card">
+          <div class="step-num" style="background:#0d7a69;color:#fff;">3</div>
+          <h3 data-i18n="s3Title">Osez la Dernière Orbite</h3>
+          <p data-i18n="s3Text">Posez vos paires de Duos (+3 pts + effet immédiat), puis dès le seuil atteint : « Je me pose ! » (+1 si seul 1er) ou « Dernière orbite ! » (+2 et vos adversaires perdent leur main si vous tenez bon).</p>
+        </div>
+      </div>
+
+      <div class="art-strip">
+        <div class="art-tile"><img src="../assets/web/art_colon.jpg" alt="Colon" onerror="this.src='assets/web/art_colon.jpg'"><span data-i18n="a1">Colons (0·1·3·6…)</span></div>
+        <div class="art-tile"><img src="../assets/web/art_habitat.jpg" alt="Habitat" onerror="this.src='assets/web/art_habitat.jpg'"><span data-i18n="a2">Habitats (dès 3)</span></div>
+        <div class="art-tile"><img src="../assets/web/art_abordage.jpg" alt="Abordage" onerror="this.src='assets/web/art_abordage.jpg'"><span data-i18n="a3">Duos tactiques</span></div>
+        <div class="art-tile"><img src="../assets/web/planet_eclipse.jpg" alt="Éclipse" onerror="this.src='assets/web/planet_eclipse.jpg'"><span data-i18n="a4">9+6 Planètes</span></div>
+        <div class="art-tile"><img src="../assets/web/art_leurre.jpg" alt="Leurre" onerror="this.src='assets/web/art_leurre.jpg'"><span data-i18n="a5">Leurres (E2)</span></div>
+        <div class="art-tile"><img src="../assets/web/cmd_nova.jpg" alt="Commandants" onerror="this.src='assets/web/cmd_nova.jpg'"><span data-i18n="a6">6 Commandants (E3)</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAMME COMPLÈTE -->
+  <section id="gamme">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 data-i18n="secRangeTitle">Une vraie gamme évolutive (72 à 120 cartes)</h2>
+        <p data-i18n="secRangeSub">Illustrations gouache 300 DPI, cartes 310g finition toilée, boîte rigide compacte et 4 extensions modulaires équilibrées par plus de 24 000 simulations.</p>
+      </div>
+
+      <img class="showcase-img" src="../assets/web/gamme_3d.jpg" alt="Gamme complète AstroBluff 3D" onerror="this.src='assets/web/gamme_3d.jpg'">
+
+      <div class="price-grid">
+        <div class="sku-card">
+          <div>
+            <div class="sku-tag">AB-BASE</div>
+            <h3 data-i18n="sku1Name">Jeu de base</h3>
+            <p data-i18n="sku1Desc">72 cartes illustrées (58 jeu, 9 Planètes, 3 aides, 2 marqueurs Sas) + bloc de score + livret.</p>
+            <div class="sku-price">22,90 <small>CHF</small></div>
+          </div>
+          <button class="btn btn-sm" onclick="pickEdition('base')" data-i18n="pickBtn">Réserver</button>
+        </div>
+
+        <div class="sku-card">
+          <div>
+            <div class="sku-tag">E1 · E2 · E3 · E4</div>
+            <h3 data-i18n="sku2Name">Extensions à l'unité</h3>
+            <p data-i18n="sku2Desc">Secteurs Inconnus, Contrebande &amp; Sabotage, Commandants asymétriques ou Grand Convoi (5–6j).</p>
+            <div class="sku-price">9,90 <small>CHF / étui</small></div>
+          </div>
+          <button class="btn btn-sm" onclick="pickEdition('ext_unit')" data-i18n="pickBtn">Réserver</button>
+        </div>
+
+        <div class="sku-card">
+          <div>
+            <div class="sku-tag">AB-PACK · 48 CARTES</div>
+            <h3 data-i18n="sku3Name">Pack 4 Extensions</h3>
+            <p data-i18n="sku3Desc">Les 4 extensions modulaires réunies dans une boîte rigide assortie + 4 livrets individuels.</p>
+            <div class="sku-price">24,90 <small>CHF</small></div>
+          </div>
+          <button class="btn btn-sm" onclick="pickEdition('pack4')" data-i18n="pickBtn">Réserver</button>
+        </div>
+
+        <div class="sku-card featured">
+          <div>
+            <div class="sku-tag" style="color:var(--gold);">★ COLLECTOR · 120 CARTES</div>
+            <h3 data-i18n="sku4Name">Édition Intégrale</h3>
+            <p data-i18n="sku4Desc">Coffret rigide collector (100×135×52 mm) : jeu de base + les 4 extensions + bloc score 2–6j.</p>
+            <div class="sku-price">44,90 <small>CHF</small></div>
+          </div>
+          <button class="btn btn-gold btn-sm" onclick="pickEdition('integrale')" data-i18n="pickBtnFav">★ Réserver le coffret</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRÉCOMMANDE / LISTE D'ATTENTE -->
+  <section id="precommande">
+    <div class="wrap">
+      <div class="waitlist-box">
+        <div>
+          <div class="kicker" style="margin-bottom:10px;" data-i18n="wlKicker">🚀 Premier tirage &amp; Accès VIP</div>
+          <h2 style="margin:0 0 10px;font-size:28px;color:var(--gold);" data-i18n="wlTitle">Soyez averti du lancement &amp; précommandez</h2>
+          <p style="margin:0 0 18px;color:#cbd8f2;font-size:14.5px;" data-i18n="wlDesc">
+            Laissez votre e-mail (sans engagement) pour recevoir l'alerte d'ouverture des précommandes, bénéficier du tarif de lancement, ou demander un prototype boutique/éditeur.
+          </p>
+          <img src="../assets/web/integrale_3d.jpg" alt="Coffret Édition Intégrale" style="border-radius:12px;border:1px solid var(--border);" onerror="this.src='assets/web/integrale_3d.jpg'">
+        </div>
+
+        <form id="waitlist-form" onsubmit="submitWaitlist(event)">
+          <div class="form-grid">
+            <div class="field full">
+              <label for="wl-email" data-i18n="fEmail">Adresse e-mail *</label>
+              <input id="wl-email" type="email" required placeholder="prenom@exemple.ch" />
+            </div>
+            <div class="field">
+              <label for="wl-name" data-i18n="fName">Prénom / Boutique</label>
+              <input id="wl-name" type="text" maxlength="60" placeholder="Alex / Boutique Jeux" />
+            </div>
+            <div class="field">
+              <label for="wl-qty" data-i18n="fQty">Quantité estimée</label>
+              <input id="wl-qty" type="number" min="1" max="500" value="1" />
+            </div>
+            <div class="field full">
+              <label for="wl-edition" data-i18n="fEdition">Édition qui vous intéresse</label>
+              <select id="wl-edition">
+                <option value="integrale">Coffret Édition Intégrale — Base + 4 Ext. (44,90 CHF)</option>
+                <option value="base">Jeu de base — 72 cartes (22,90 CHF)</option>
+                <option value="pack4">Pack 4 Extensions — 48 cartes (24,90 CHF)</option>
+                <option value="ext_unit">Extension(s) individuelle(s) (9,90 CHF)</option>
+                <option value="pro">Demande Boutique / Distributeur / Éditeur</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="wl-note" data-i18n="fNote">Message / Pays (optionnel)</label>
+              <textarea id="wl-note" rows="2" maxlength="300" placeholder="Suisse / France / Belgique, question ou retour de partie…"></textarea>
+            </div>
+          </div>
+          <button id="wl-submit" type="submit" class="btn btn-gold" style="width:100%;margin-top:14px;padding:13px;" data-i18n="fBtn">
+            🚀 M'inscrire sur la liste de précommande
+          </button>
+          <div id="wl-msg" class="wl-msg"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div><strong style="color:var(--gold);">ASTROBLUFF v0.7</strong> · Conception &amp; édition : Yoann Denis (Suisse) · <a href="mailto:contact@astrobluff.ch">contact@astrobluff.ch</a></div>
+    <div class="foot-links">
+      <a href="fr/jouer.html">🎮 Jouer (FR)</a>
+      <a href="fr/tutoriel.html">📖 Tutoriel (FR)</a>
+      <a href="en/play.html">🎮 Play (EN)</a>
+      <a href="admin.html" style="opacity:0.55;">Admin</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+const RENDER_API_FALLBACK = 'https://astrobluff-multiplayer.onrender.com';
+
+function apiBase() {
+  if (window.location.hostname.endsWith('.netlify.app')) return RENDER_API_FALLBACK;
+  if (window.location.protocol === 'http:' || window.location.protocol === 'https:') return window.location.origin;
+  return 'http://localhost:3000';
+}
+
+const I18N = {
+  fr: {
+    navConcept: 'Le jeu', navRange: 'La gamme', navPreorder: 'Précommander', navPlay: '🎮 Jouer',
+    kicker: '🇨🇭 Création suisse · Jeu de cartes spatial',
+    heroTitle: 'Collection, pari et <span>bluff</span> sur le Sas scellé !',
+    heroSub: 'Posez une carte face cachée et annoncez ce que vous voulez… vérité ou gros piège ! Vos amis oseront-ils parier à l\'aveugle pour +2 en Bluff, ou crier « Contrôle ! » pour vous démasquer ?',
+    pPlayers: '👥 2–4 joueurs (jusqu\'à 6)', pTime: '⏱ 20 minutes', pAge: '🎯 Dès 10 ans', pEasy: '⚡ Expliqué en 2 min',
+    ctaPlay: '🎮 Jouer gratuitement en ligne', ctaPreorder: '🚀 Précommander / Liste VIP',
+    heroNote: 'Jouable sans inscription sur téléphone & ordinateur : Solo contre l\'IA ou Multijoueur temps réel par lien d\'invitation.',
+    secConceptTitle: 'Comment ça se joue en 30 secondes',
+    secConceptSub: 'Un jeu vif à la croisée de la collection tactique et du poker menteur — zéro temps mort, des retournements jusqu\'au dernier tour.',
+    s1Title: 'Remplissez votre soute', s1Text: 'Collectez Colons, Habitats, Minerais et Terraformeurs pour bâtir votre score et décrocher la Colonie autonome… tout en évitant les Avaries (−2 pts chacune en fin de manche) !',
+    s2Title: 'Bluffez sur le Sas scellé', s2Text: 'Toute carte posée face cachée s\'accompagne d\'une annonce libre. Vos rivaux choisissent : parier à l\'aveugle (+2 Bluff, au risque de votre « Piège ! » d\'Avarie) ou crier « Contrôle ! » (+2/−2 si mensonge).',
+    s3Title: 'Osez la Dernière Orbite', s3Text: 'Posez vos paires de Duos (+3 pts + effet immédiat), puis dès le seuil atteint : « Je me pose ! » (+1 si seul 1er) ou « Dernière orbite ! » (+2 et vos adversaires perdent leur main si vous tenez bon).',
+    a1: 'Colons (0·1·3·6…)', a2: 'Habitats (dès 3)', a3: 'Duos tactiques', a4: '9+6 Planètes', a5: 'Leurres (E2)', a6: '6 Commandants (E3)',
+    secRangeTitle: 'Une vraie gamme évolutive (72 à 120 cartes)',
+    secRangeSub: 'Illustrations gouache 300 DPI, cartes 310g finition toilée, boîte rigide compacte et 4 extensions modulaires équilibrées par plus de 24 000 simulations.',
+    sku1Name: 'Jeu de base', sku1Desc: '72 cartes illustrées (58 jeu, 9 Planètes, 3 aides, 2 marqueurs Sas) + bloc de score + livret.',
+    sku2Name: 'Extensions à l\'unité', sku2Desc: 'Secteurs Inconnus, Contrebande & Sabotage, Commandants asymétriques ou Grand Convoi (5–6j).',
+    sku3Name: 'Pack 4 Extensions', sku3Desc: 'Les 4 extensions modulaires réunies dans une boîte rigide assortie + 4 livrets individuels.',
+    sku4Name: 'Édition Intégrale', sku4Desc: 'Coffret rigide collector (100×135×52 mm) : jeu de base + les 4 extensions + bloc score 2–6j.',
+    pickBtn: 'Réserver', pickBtnFav: '★ Réserver le coffret',
+    wlKicker: '🚀 Premier tirage & Accès VIP', wlTitle: 'Soyez averti du lancement & précommandez',
+    wlDesc: 'Laissez votre e-mail (sans engagement) pour recevoir l\'alerte d\'ouverture des précommandes, bénéficier du tarif de lancement, ou demander un prototype boutique/éditeur.',
+    fEmail: 'Adresse e-mail *', fName: 'Prénom / Boutique', fQty: 'Quantité estimée', fEdition: 'Édition qui vous intéresse', fNote: 'Message / Pays (optionnel)',
+    fBtn: '🚀 M\'inscrire sur la liste de précommande',
+    okMsg: '✅ Merci ! Vous êtes inscrit sur la liste VIP AstroBluff — vous serez averti en priorité dès l\'ouverture des précommandes.',
+    errMsg: 'Impossible d\'enregistrer pour le moment. Vous pouvez aussi nous écrire à contact@astrobluff.ch.',
+  },
+  en: {
+    navConcept: 'How to Play', navRange: 'Lineup', navPreorder: 'Pre-order', navPlay: '🎮 Play',
+    kicker: '🇨🇭 Swiss Design · Sci-Fi Card Game',
+    heroTitle: 'Set collection, wagers & <span>bluffing</span> on the Sealed Airlock!',
+    heroSub: 'Place a card face-down and claim whatever you want… truth or trap! Will rivals blind-bet for +2 Bluff, or shout "Inspect!" to expose your lie?',
+    pPlayers: '👥 2–4 players (up to 6)', pTime: '⏱ 20 minutes', pAge: '🎯 Ages 10+', pEasy: '⚡ Taught in 2 min',
+    ctaPlay: '🎮 Play Free Online Now', ctaPreorder: '🚀 Pre-order / VIP Waitlist',
+    heroNote: 'Instant play on mobile & desktop (no account needed): Solo vs AI or live online Multiplayer via room link.',
+    secConceptTitle: 'How It Plays in 30 Seconds',
+    secConceptSub: 'Fast tactical set collection meets high-tension bluffing — zero downtime and dramatic finishes.',
+    s1Title: 'Fill Your Cargo Hold', s1Text: 'Collect Colonists, Habitats, Ore & Terraformers to build your score and Complete Colony… while dodging Malfunctions (−2 pts each at reveal)!',
+    s2Title: 'Bluff on the Sealed Airlock', s2Text: 'Every face-down card comes with a free claim. Rivals choose: blind-bet (+2 Bluff, risking your Malfunction "Trap!") or call "Inspect!" (+2/−2 if lying).',
+    s3Title: 'Dare the Last Orbit', s3Text: 'Play Duo pairs (+3 pts + instant powers), then once you hit the threshold: "Land Now!" (+1 if solo 1st) or "Last Orbit!" (+2 and rivals lose their entire hand if you hold 1st).',
+    a1: 'Colonists (0·1·3·6…)', a2: 'Habitats (3+)', a3: 'Tactical Duos', a4: '9+6 Planets', a5: 'Decoys (E2)', a6: '6 Commanders (E3)',
+    secRangeTitle: 'A Complete Modular Range (72 to 120 Cards)',
+    secRangeSub: '300 DPI gouache art, 310 gsm linen-finish cards, rigid compact box & 4 modular expansions balanced across 24,000+ simulations.',
+    sku1Name: 'Base Game', sku1Desc: '72 illustrated cards (58 play, 9 Planets, 3 ref cards, 2 Airlock markers) + score pad + rulebook.',
+    sku2Name: 'Single Expansions', sku2Desc: 'Unknown Sectors, Smuggling & Sabotage, Asymmetric Commanders, or Grand Convoy (5–6p).',
+    sku3Name: '4-Expansion Pack', sku3Desc: 'All 4 modular expansions in one matching rigid box + 4 individual rulebooks.',
+    sku4Name: 'Complete Collector Edition', sku4Desc: 'Collector rigid box (100×135×52 mm): Base Game + all 4 expansions + 2–6p score pad.',
+    pickBtn: 'Reserve', pickBtnFav: '★ Reserve Collector Box',
+    wlKicker: '🚀 First Print Run & VIP Access', wlTitle: 'Get Launch Alert & Pre-order',
+    wlDesc: 'Leave your email (no commitment) for early launch pricing, pre-order notification, or retail/publisher demo inquiries.',
+    fEmail: 'Email address *', fName: 'Name / Shop', fQty: 'Estimated qty', fEdition: 'Edition of interest', fNote: 'Message / Country (optional)',
+    fBtn: '🚀 Join the Pre-order Waitlist',
+    okMsg: '✅ Thank you! You are on the AstroBluff VIP waitlist — we will notify you first when pre-orders open.',
+    errMsg: 'Could not save right now. You can also reach us directly at contact@astrobluff.ch.',
+  },
+};
+
+let CUR_LANG = 'fr';
+
+function setLang(lang) {
+  CUR_LANG = lang === 'en' ? 'en' : 'fr';
+  document.documentElement.lang = CUR_LANG;
+  document.getElementById('btn-fr').classList.toggle('active', CUR_LANG === 'fr');
+  document.getElementById('btn-en').classList.toggle('active', CUR_LANG === 'en');
+  const dict = I18N[CUR_LANG];
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (dict[k]) el.textContent = dict[k];
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    const k = el.getAttribute('data-i18n-html');
+    if (dict[k]) el.innerHTML = dict[k];
+  });
+  const playHref = CUR_LANG === 'en' ? 'en/play.html' : 'fr/jouer.html';
+  document.getElementById('nav-play-link').href = playHref;
+  document.getElementById('hero-play-link').href = playHref;
+}
+
+function pickEdition(ed) {
+  const sel = document.getElementById('wl-edition');
+  if (sel) sel.value = ed;
+  document.getElementById('precommande').scrollIntoView({ behavior: 'smooth' });
+  setTimeout(() => document.getElementById('wl-email')?.focus(), 450);
+}
+
+async function submitWaitlist(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById('wl-submit');
+  const msg = document.getElementById('wl-msg');
+  msg.className = 'wl-msg';
+  btn.disabled = true;
+  try {
+    const resp = await fetch(`${apiBase()}/api/waitlist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: document.getElementById('wl-email').value.trim(),
+        name: document.getElementById('wl-name').value.trim(),
+        quantity: Number(document.getElementById('wl-qty').value) || 1,
+        edition: document.getElementById('wl-edition').value,
+        note: document.getElementById('wl-note').value.trim(),
+        lang: CUR_LANG,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) throw new Error(data.error || I18N[CUR_LANG].errMsg);
+    msg.textContent = I18N[CUR_LANG].okMsg;
+    msg.className = 'wl-msg ok';
+    document.getElementById('waitlist-form').reset();
+  } catch (e) {
+    msg.textContent = e.message || I18N[CUR_LANG].errMsg;
+    msg.className = 'wl-msg err';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Auto-détection EN si ?lang=en
+try {
+  const p = new URLSearchParams(window.location.search);
+  if ((p.get('lang') || '').toLowerCase() === 'en') setLang('en');
+} catch (_) {}
+</script>
+</body>
+</html>
