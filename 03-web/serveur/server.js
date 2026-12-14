@@ -149,7 +149,7 @@ class Room {
     if (this.botTimer.unref) this.botTimer.unref();
   }
 
-  startMatch() {
+  startMatch(onTelemetry = null) {
     this.clearBotTimer();
     const activeHumans = this.members.filter(m => m.connected);
     const humans = activeHumans.length ? activeHumans : this.members;
@@ -182,6 +182,7 @@ class Room {
     this.game = new AstroBluffGame(seats, {
       activeExts,
       planetChoice: this.opts.planetChoice,
+      onTelemetry,
     });
     this.status = 'playing';
     this.broadcastRoom();
@@ -476,7 +477,7 @@ function createAstroBluffServer(options = {}) {
     // ---- LANCER LA PARTIE (HÔTE) ----
     if (msg.type === 'start_match') {
       if (!member.isHost) return sendErr(ws, 'Seul l\'hôte peut lancer la partie.');
-      const res = room.startMatch();
+      const res = room.startMatch((kind, data) => admin.recordTelemetry(kind, data));
       if (!res.ok) return sendErr(ws, res.error);
       return;
     }
@@ -512,7 +513,7 @@ function createAstroBluffServer(options = {}) {
     // ---- REJOUER UNE PARTIE (HÔTE) ----
     if (msg.type === 'rematch') {
       if (!member.isHost) return sendErr(ws, 'Seul l\'hôte peut relancer une partie.');
-      const res = room.startMatch();
+      const res = room.startMatch((kind, data) => admin.recordTelemetry(kind, data));
       if (!res.ok) return sendErr(ws, res.error);
       return;
     }
@@ -546,7 +547,7 @@ function createAstroBluffServer(options = {}) {
       for (const r of rooms.values()) onlinePlayers += r.members.filter(m => m.connected).length;
       return sendJson(res, 200, {
         ok: true,
-        version: '0.7',
+        version: '0.8',
         rooms: rooms.size,
         players: onlinePlayers,
         accessMode: admin.store.access.mode,
@@ -644,6 +645,7 @@ function createAstroBluffServer(options = {}) {
             extensions: admin.store.extensions,
             licenses: admin.store.licenses,
             waitlist: admin.store.waitlist,
+            telemetry: admin.store.telemetry,
             rooms: roomList,
             audit: admin.store.audit.slice(0, 40),
           });
@@ -787,6 +789,11 @@ function createAstroBluffServer(options = {}) {
           return sendJson(res, deleted ? 200 : 404, { ok: deleted });
         }
 
+        if (pathname === '/api/admin/telemetry/reset' && method === 'POST') {
+          const telemetry = admin.resetTelemetry();
+          return sendJson(res, 200, { ok: true, telemetry });
+        }
+
         return sendJson(res, 404, { ok: false, error: 'Route admin inconnue.' });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message });
@@ -887,7 +894,7 @@ if (require.main === module) {
   const HOST = process.env.HOST || '0.0.0.0';
   const srv = createAstroBluffServer();
   srv.httpServer.listen(PORT, HOST, () => {
-    console.log(`🚀 AstroBluff Serveur Multijoueur & Admin v0.7 actif sur http://localhost:${PORT}`);
+    console.log(`🚀 AstroBluff Serveur Multijoueur & Admin v0.8 actif sur http://localhost:${PORT}`);
     console.log(`   • Vitrine : http://localhost:${PORT}/`);
     console.log(`   • Jeu FR  : http://localhost:${PORT}/03-web/fr/jouer.html`);
     console.log(`   • Game EN : http://localhost:${PORT}/03-web/en/play.html`);

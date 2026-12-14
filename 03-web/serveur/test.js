@@ -2,6 +2,7 @@
 
 const assert = require('assert');
 const { createAstroBluffServer } = require('./server');
+const { AstroBluffGame } = require('./engine');
 const { AdminManager, generateLicenseKey } = require('./admin');
 
 function connectClient(url) {
@@ -77,7 +78,7 @@ async function runTests() {
     assert.strictEqual(hRes.status, 200);
     const hJson = await hRes.json();
     assert.strictEqual(hJson.ok, true);
-    assert.strictEqual(hJson.version, '0.7');
+    assert.strictEqual(hJson.version, '0.8');
 
     for (const p of ['/03-web/index.html', '/03-web/fr/jouer.html', '/03-web/en/play.html', '/03-web/admin.html', '/03-web/multiplayer.js', '/assets/web/art_colon.jpg', '/assets/web/gamme_3d.jpg', '/assets/web/integrale_3d.jpg']) {
       const r = await fetch(baseHttp + p);
@@ -449,6 +450,74 @@ async function runTests() {
     const ovWlAfter = await (await fetch(`${baseHttp}/api/admin/overview`, { headers: authH })).json();
     assert.strictEqual(ovWlAfter.stats.waitlistCount, 0);
     console.log('✓ Pre-order waitlist API (validation, dedup, admin listing & delete) verified');
+
+    // 10c. v0.8 Rules unit tests: ±2 truth reward, Propulseur free dump, Sonde peekSealed, Abordage hijack + Telemetry API
+    {
+      const g = new AstroBluffGame([
+        { name: 'Alice', isBot: false },
+        { name: 'Bob', isBot: false },
+      ], { activeExts: [], planetChoice: 'aurore_first' });
+
+      // Test ±2: Alice dumps a real Colon claiming 'Colon', Bob inspects -> Alice gets +2 (not +1!), Bob -2
+      g.players[0].hand = [
+        { id: 901, fam: 'Colon', flavor: 'Test' },
+        { id: 902, fam: 'Propulseur', flavor: 'Test' },
+        { id: 903, fam: 'Propulseur', flavor: 'Test' },
+        { id: 904, fam: 'Avarie', flavor: 'Test' },
+      ];
+      g.cur = 0; g.phase = 'action';
+      assert.strictEqual(g.applyAction(0, { type: 'dump', cardId: 901, annLab: 'Colon' }).ok, true);
+      assert.strictEqual(g.applyAction(0, { type: 'end_turn' }).ok, true);
+      const cRes = g.applyAction(1, { type: 'contest' });
+      assert.strictEqual(cRes.ok, true);
+      assert.strictEqual(cRes.publicEvent.outcome, 'true');
+      assert.strictEqual(g.players[0].bluff, 2, 'v0.8: truthful claim surviving Inspect! must grant +2');
+      assert.strictEqual(g.players[1].bluff, -2);
+
+      // Test Propulseur v0.8 (free express jettison with claim)
+      g.cur = 0; g.phase = 'post';
+      assert.strictEqual(g.applyAction(0, { type: 'play_duo', fam: 'Propulseur' }).ok, true);
+      assert.strictEqual(g.pending.type, 'propulseur_dump');
+      assert.strictEqual(g.applyAction(0, { type: 'propulseur_dump', cardId: 904, annLab: 'Minerai' }).ok, true);
+      assert.strictEqual(g.pending, null);
+      assert.strictEqual(g.sasSealed[g.sasSealed.length - 1].annLab, 'Minerai');
+      assert.strictEqual(g.sasSealed[g.sasSealed.length - 1].annBy, 0);
+
+      // Test Sonde v0.8 (peekSealed secret intel + top-2 deck, NEVER leaked to opponent)
+      g.players[1].hand = [
+        { id: 910, fam: 'Sonde', flavor: 'Test' },
+        { id: 911, fam: 'Sonde', flavor: 'Test' },
+        { id: 912, fam: 'Abordage', flavor: 'Test' },
+        { id: 913, fam: 'Abordage', flavor: 'Test' },
+      ];
+      g.cur = 1; g.phase = 'post';
+      assert.strictEqual(g.applyAction(1, { type: 'play_duo', fam: 'Sonde' }).ok, true);
+      const projSelf = g.projectStateFor(1);
+      const projOther = g.projectStateFor(0);
+      assert.strictEqual(projSelf.pending.type, 'sonde_pick');
+      assert.strictEqual(projSelf.pending.cards.length, 2);
+      assert.strictEqual(projSelf.pending.peekSealed.card.fam, 'Avarie');
+      assert.strictEqual(projOther.pending, null, 'Anti-cheat: opponent must NEVER see Sonde peekSealed');
+      assert.strictEqual(g.applyAction(1, { type: 'sonde_pick', index: 0 }).ok, true);
+
+      // Test Abordage v0.8 (hijack Sealed Airlock claim & become claimer)
+      assert.strictEqual(g.applyAction(1, { type: 'play_duo', fam: 'Abordage' }).ok, true);
+      assert.strictEqual(g.pending.type, 'abordage_hijack');
+      assert.strictEqual(g.pending.card.fam, 'Avarie');
+      assert.strictEqual(g.applyAction(1, { type: 'abordage_hijack', annLab: 'Habitat' }).ok, true);
+      const topAfter = g.sasSealed[g.sasSealed.length - 1];
+      assert.strictEqual(topAfter.annLab, 'Habitat');
+      assert.strictEqual(topAfter.annBy, 1, 'v0.8: Abordage hijacker must become the new claimer');
+    }
+
+    // Playtest Telemetry recorded from earlier match & resettable via Admin API
+    assert(ovWlAfter.telemetry && ovWlAfter.telemetry.rounds >= 1, 'Telemetry must record played rounds');
+    assert(ovWlAfter.telemetry.sealedPlaced >= 1, 'Telemetry must record sealed cards');
+    assert(ovWlAfter.telemetry.contests >= 1, 'Telemetry must record contests');
+    const rstTel = await (await fetch(`${baseHttp}/api/admin/telemetry/reset`, { method: 'POST', headers: authH })).json();
+    assert.strictEqual(rstTel.ok, true);
+    assert.strictEqual(rstTel.telemetry.rounds, 0);
+    console.log('✓ v0.8 Rules (±2 truth, Propulseur dump, Sonde spy, Abordage hijack) & Playtest Telemetry verified');
 
     // 11. Durcissement sécurité : anti brute-force (x-forwarded-for falsifié ignoré), limiteur public, mot de passe prod
     let lockedOut = false;

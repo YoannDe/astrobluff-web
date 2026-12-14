@@ -427,11 +427,11 @@
   <!-- LOBBY -->
   <div id="lobby" class="lobby">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-      <span class="pill pill-gold">ASTROBLUFF v0.7</span>
+      <span class="pill pill-gold">ASTROBLUFF v0.8</span>
       <span class="pill pill-cyan">Playable Demo</span>
     </div>
     <h2>Play Solo vs AI Opponents</h2>
-    <p>Complete v0.7 rules built in: all 58 cards, all 9 variable Planet cards, Open &amp; Sealed Airlock (+2 Blind Bet / "Inspect!" +2/−2), Complete Colony (+2), the 4 tactical Duos (+3 pts), and Final Orbit (+2).</p>
+    <p>v0.8 rules built in: all 58 cards, 9 variable Planets, Sealed Airlock ±2 bluff scale (+2 Blind Bet / ±2 Inspect! / +2 Trap!), 4 Bluff-powered Duos (+3 pts), Complete Colony (+2), and Final Orbit (+2).</p>
 
     <div class="opt-group">
       <span class="opt-label">Player Count</span>
@@ -621,10 +621,10 @@ const FAM = {
   Ore:         { col: '#a86e0c', tint: '#f5e8cc', short: '+1 · Colony', duo: false },
   Terraformer: { col: '#683091', tint: '#ebe0f5', short: '+1 · +4 maj.', duo: false },
   Malfunction: { col: '#b02722', tint: '#f7ddda', short: '−2 in hand', duo: false },
-  Thruster:    { col: '#c95414', tint: '#fae2d2', short: 'Extra turn', duo: true },
-  Probe:       { col: '#126e96', tint: '#d7ecf5', short: 'Top 3 → 1', duo: true },
+  Thruster:    { col: '#c95414', tint: '#fae2d2', short: 'Free Jettison', duo: true },
+  Probe:       { col: '#126e96', tint: '#d7ecf5', short: 'Spy Airlock +2', duo: true },
   Grapple:     { col: '#3a4756', tint: '#dfe4ea', short: 'Search airlock', duo: true },
-  Boarding:    { col: '#8f1d5e', tint: '#f3dae9', short: 'Steal 1 card', duo: true },
+  Boarding:    { col: '#8f1d5e', tint: '#f3dae9', short: 'Hijack Claim', duo: true },
   Decoy:       { col: '#c47910', tint: '#fbf0d9', short: 'Inspect Trap +3', duo: false, ext: 'contrebande' },
   Smuggler:    { col: '#0f5c7a', tint: '#d6ecf2', short: 'Swap Sealed top', duo: true, ext: 'contrebande' },
 };
@@ -1364,7 +1364,7 @@ function humanContest() {
   const truth = annLab === labOf(top.card.fam);
   if (truth) {
     const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
-    const gain = addBluff(poser, 1);
+    const gain = addBluff(poser, 2); // v0.8: unified ±2 scale on Sealed Airlock!
     G.blockedSealedThisTurn = true;
     addLog(`INSPECT! "${annLab}" was TRUE (${top.card.fam}): You ${pen}, ${poser.name} +${gain}. Card locked this turn.`, 'alert');
     showModal(`
@@ -1501,25 +1501,82 @@ function humanPlayDuo(fam) {
   you.duos.push({ fam, pts });
   addLog(`You play a ${fam} Duo (+${pts} pts)!`, 'good');
   if (fam === 'Thruster') {
-    if (!G.extraTurnUsed) { G.extraTurnQueued = true; G.extraTurnUsed = true; addLog(`Thruster effect: you will immediately take 1 extra full turn!`, 'good'); }
-    else addLog(`Thruster: max 1 extra turn in a row reached (points still scored).`, '');
-    render();
+    if (you.hand.length > 0) {
+      dumpSelectedId = (you.hand.find(c => c.fam === 'Malfunction' || c.fam === 'Decoy') || you.hand[0]).id;
+      renderThrusterDumpModal();
+    } else if (G.deck.length > 0) {
+      const dr = G.deck.pop(); you.hand.push(dr);
+      addLog(`🚀 Thruster: empty hand — you draw ${dr.fam}!`, 'good');
+      showModal(`<h3>🚀 Thruster — Card Drawn</h3><div class="modal-cards">${renderCardHTML(dr)}</div><button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>`);
+    } else render();
   } else if (fam === 'Probe') {
-    const k = Math.min(3, G.deck.length);
-    if (k === 0) { addLog(`Probe: Deck empty, effect skipped (+${pts} pts kept).`); render(); return; }
+    const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+    const peekSealed = (topS && !topS.faceUp) ? topS : null;
+    const k = Math.min(peekSealed ? 2 : 3, G.deck.length);
+    if (k === 0) {
+      if (peekSealed) {
+        addLog(`📡 Probe: you secretly spy on the top Sealed Airlock card.`, 'bluff');
+        showModal(`<h3>📡 Probe — Sealed Airlock Intel!</h3><p>${peekSealed.annLab ? `Claimed <strong>"${peekSealed.annLab}"</strong> by ${G.players[peekSealed.annBy].name} — actual card:` : 'Top face-down Sealed Airlock card:'}</p><div class="modal-cards">${renderCardHTML(peekSealed.card)}</div><button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>`);
+      } else { addLog(`Probe: Deck & Airlock empty (+${pts} pts kept).`); render(); }
+      return;
+    }
     const drawn = []; for (let i = 0; i < k; i++) drawn.push(G.deck.pop());
-    openProbeModal(drawn);
+    openProbeModal(drawn, peekSealed);
   } else if (fam === 'Grapple') {
     if (G.sasOpen.length === 0 && G.sasSealed.length === 0) { addLog(`Grapple: both Airlocks are empty, effect skipped (+${pts} pts kept).`); render(); return; }
     openGrappleChooseAirlock();
   } else if (fam === 'Boarding') {
+    const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+    if (topS && !topS.faceUp) { openBoardingHijackModal(topS); return; }
     const targets = G.players.filter(p => p.id !== 0 && p.hand.length > 0);
-    if (!targets.length) { addLog(`Boarding: no opponent has cards in hand (+${pts} pts kept).`); render(); return; }
+    if (!targets.length) { addLog(`Boarding: Sealed Airlock empty and no opponent has cards (+${pts} pts kept).`); render(); return; }
     if (targets.length === 1) executeHumanBoarding(targets[0].id);
-    else showModal(`<h3>Boarding — Choose a Target</h3><p>Steal 1 random card from an opponent's hand:</p><div style="display:flex;flex-direction:column;gap:8px;">${targets.map(t => `<button onclick="executeHumanBoarding(${t.id})" class="btn btn-primary">${t.name} (${t.hand.length} card${t.hand.length===1?'':'s'})</button>`).join('')}</div>`);
+    else showModal(`<h3>Boarding — Choose a Target</h3><p>Sealed Airlock is empty: steal 1 random card from an opponent's hand:</p><div style="display:flex;flex-direction:column;gap:8px;">${targets.map(t => `<button onclick="executeHumanBoarding(${t.id})" class="btn btn-primary">${t.name} (${t.hand.length} card${t.hand.length===1?'':'s'})</button>`).join('')}</div>`);
   } else if (fam === 'Smuggler') {
     openSmugglerModal();
   }
+}
+
+function renderThrusterDumpModal() {
+  const hand = G.players[0].hand;
+  if (!hand.length) { closeModal(); render(); return; }
+  const sel = hand.find(c => c.id === dumpSelectedId) || hand[0];
+  showModal(`
+    <h3>🚀 Thruster — Free Express Jettison!</h3>
+    <p>Seal 1 card from your hand face-down on the Sealed Airlock with a claim for free (or draw 1 card instead):</p>
+    <div class="modal-cards">${hand.map(c => renderCardHTML(c, { sm: true, clickable: true, selected: c.id === sel.id, onclick: `dumpSelectedId=${c.id}; renderThrusterDumpModal();` })).join('')}</div>
+    <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">Claim aloud:</div>
+    <div class="ann-grid">${ANNOUNCE_LABS.map(l => `<button onclick="confirmThrusterDump('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">"${l}"</button>`).join('')}</div>
+    <button onclick="skipThrusterDump()" class="btn btn-cyan btn-sm" style="margin-top:12px;width:100%;">Skip dump &amp; Draw 1 card instead</button>
+  `);
+}
+function confirmThrusterDump(ann) {
+  const hand = G.players[0].hand, idx = hand.findIndex(c => c.id === dumpSelectedId);
+  if (idx < 0) { closeModal(); render(); return; }
+  const [card] = hand.splice(idx, 1);
+  sealCard(card, ann, 0);
+  addLog(`🚀 Thruster: you jettison 1 card for free onto the Sealed Airlock claiming "${ann}"!`, 'bluff');
+  closeModal(); render();
+}
+function skipThrusterDump() {
+  closeModal();
+  if (G.deck.length > 0) { const dr = G.deck.pop(); G.players[0].hand.push(dr); addLog(`🚀 Thruster: you draw ${dr.fam}!`, 'good'); }
+  render();
+}
+function openBoardingHijackModal(topS) {
+  const oldTxt = topS.annLab ? ` (was "${topS.annLab}" by ${G.players[topS.annBy].name})` : '';
+  showModal(`
+    <h3>🏴‍☠️ Boarding — Hijack the Sealed Airlock!</h3>
+    <p>You secretly see the top sealed card${oldTxt}. Pick a NEW claim — <strong>YOU become the claimer</strong> (you score Trap! or face Inspect!):</p>
+    <div class="modal-cards">${renderCardHTML(topS.card)}</div>
+    <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">Your new claim aloud:</div>
+    <div class="ann-grid">${ANNOUNCE_LABS.map(l => `<button onclick="confirmBoardingHijack('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">"${l}"</button>`).join('')}</div>
+  `);
+}
+function confirmBoardingHijack(ann) {
+  const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+  if (topS && !topS.faceUp) { topS.annLab = ann; topS.annBy = 0; addLog(`🏴‍☠️ Boarding: you hijack the Sealed Airlock → now "${ann}" by You!`, 'bluff'); }
+  closeModal(); render();
 }
 
 function openSmugglerModal() {
@@ -1558,11 +1615,19 @@ function executeHumanSmuggler(cardId) {
 }
 
 let probeCards = [];
-function openProbeModal(drawn) {
+function openProbeModal(drawn, peekSealed = null) {
   probeCards = drawn;
+  const spyHtml = peekSealed ? `
+    <div style="background:rgba(18,110,150,0.18);border:1px solid var(--cyan);border-radius:12px;padding:10px;margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:6px;">
+        📡 SECRET INTEL — Top of Sealed Airlock ${peekSealed.annLab ? `(Claimed "${peekSealed.annLab}" by ${G.players[peekSealed.annBy].name})` : ''}
+      </div>
+      <div class="modal-cards" style="margin:6px 0 0;">${renderCardHTML(peekSealed.card, { sm: true })}</div>
+    </div>` : '';
   showModal(`
-    <h3>Probe — Choose 1 Card to Take</h3>
-    <p>Here is the top of the Deck. Click the card you add to your hand:</p>
+    <h3>📡 Probe — Choose 1 Deck Card to Take</h3>
+    ${spyHtml}
+    <p>Click the card from the top of the Deck to add to your hand:</p>
     <div class="modal-cards">
       ${drawn.map((c, i) => renderCardHTML(c, { clickable: true, onclick: `pickProbe(${i})` })).join('')}
     </div>
@@ -1780,7 +1845,7 @@ function runAITurn() {
       } else {
         const truth = annLab === labOf(topS.card.fam);
         if (truth) {
-          const pen = addBluff(p, cmd === 'kael' ? -1 : -2), gain = addBluff(poser, 1);
+          const pen = addBluff(p, cmd === 'kael' ? -1 : -2), gain = addBluff(poser, 2); // v0.8: ±2 scale
           G.blockedSealedThisTurn = true;
           p.speech = `"Inspect!" Wrong (${pen})`;
           addLog(`${p.name} calls "Inspect!" on "${annLab}": TRUE (${topS.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`, 'bluff');
@@ -1873,9 +1938,18 @@ function runAITurn() {
         p.duos.push({ fam: dk, pts });
         addLog(`${p.name} plays a ${dk} Duo (+${pts} pts)!`, 'good');
         played = true;
-        if (dk === 'Thruster') { if (!G.extraTurnUsed) { extra = true; G.extraTurnUsed = true; } }
-        else if (dk === 'Probe') {
-          const k = Math.min(3, G.deck.length);
+        if (dk === 'Thruster') {
+          let wi = -1, wv = Infinity;
+          p.hand.forEach((c, idx) => { const v = aiCardVal(c.fam, p.hand.filter((_, j) => j !== idx), pid, cmd); if (v < wv) { wv = v; wi = idx; } });
+          if (wi >= 0 && wv <= 1.1) {
+            const [card] = p.hand.splice(wi, 1);
+            const ann = (card.fam === 'Malfunction' || card.fam === 'Decoy') ? ['Colonist','Habitat','Ore','Terraformer','Duo'][Math.floor(Math.random()*5)] : labOf(card.fam);
+            sealCard(card, ann, p.id); p.speech = `Thruster dump: "${ann}!"`;
+            addLog(`🚀 Thruster: ${p.name} jettisons 1 card for free onto the Sealed Airlock claiming "${ann}"!`, 'bluff');
+          } else if (G.deck.length > 0) { p.hand.push(G.deck.pop()); addLog(`🚀 Thruster: ${p.name} draws 1 card.`, 'good'); }
+        } else if (dk === 'Probe') {
+          const hasSealed = G.sasSealed.length > 0 && !G.sasSealed[G.sasSealed.length - 1].faceUp;
+          const k = Math.min(hasSealed ? 2 : 3, G.deck.length);
           if (k > 0) {
             const dr = []; for (let j = 0; j < k; j++) dr.push(G.deck.pop());
             dr.sort((x, y) => aiCardVal(y.fam, p.hand, pid, cmd) - aiCardVal(x.fam, p.hand, pid, cmd));
@@ -1883,6 +1957,7 @@ function runAITurn() {
             dr.sort((x, y) => aiCardVal(x.fam, p.hand, pid, cmd) - aiCardVal(y.fam, p.hand, pid, cmd));
             for (const x of dr) G.deck.push(x);
           }
+          if (hasSealed) addLog(`📡 ${p.name} spies on the Sealed Airlock & deck (Probe).`, 'bluff');
         } else if (dk === 'Grapple') {
           let best = null;
           for (const [which, pile] of [['open', G.sasOpen], ['sealed', G.sasSealed]]) {
@@ -1893,12 +1968,19 @@ function runAITurn() {
             p.hand.push(it.card); addLog(`${p.name} searches the ${best.which==='open'?'Open Airlock':'Sealed Airlock'} with Grapple.`);
           }
         } else if (dk === 'Boarding') {
-          const tgts = G.players.filter(x => x.id !== p.id && x.hand.length > 0);
-          if (tgts.length) {
-            tgts.sort((a, b) => b.hand.length - a.hand.length);
-            const tgt = tgts[0], [st] = tgt.hand.splice(Math.floor(Math.random() * tgt.hand.length), 1);
-            p.hand.push(st);
-            addLog(tgt.id === 0 ? `${p.name} steals ${st.fam} (${st.flavor}) from you with Boarding!` : `${p.name} steals 1 card from ${tgt.name} with Boarding.`, tgt.id === 0 ? (st.fam==='Malfunction'?'good':'alert') : '');
+          const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+          if (topS && !topS.faceUp) {
+            const newAnn = (topS.card.fam === 'Malfunction' || topS.card.fam === 'Decoy') ? ['Colonist','Habitat','Ore','Terraformer','Duo'][Math.floor(Math.random()*5)] : labOf(topS.card.fam);
+            topS.annLab = newAnn; topS.annBy = p.id; p.speech = `Boarding hijack: "${newAnn}!"`;
+            addLog(`🏴‍☠️ Boarding: ${p.name} hijacks the Sealed Airlock claim → "${newAnn}" by ${p.name}!`, 'bluff');
+          } else {
+            const tgts = G.players.filter(x => x.id !== p.id && x.hand.length > 0);
+            if (tgts.length) {
+              tgts.sort((a, b) => b.hand.length - a.hand.length);
+              const tgt = tgts[0], [st] = tgt.hand.splice(Math.floor(Math.random() * tgt.hand.length), 1);
+              p.hand.push(st);
+              addLog(tgt.id === 0 ? `${p.name} steals ${st.fam} (${st.flavor}) from you with Boarding!` : `${p.name} steals 1 card from ${tgt.name} with Boarding.`, tgt.id === 0 ? (st.fam==='Malfunction'?'good':'alert') : '');
+            }
           }
         } else if (dk === 'Smuggler') {
           if (G.sasSealed.length > 0 && p.hand.length > 0) {
@@ -2086,7 +2168,7 @@ function openRulesDetailed(tab = 'tour') {
         <ul>
           <li><strong>Blind Bet (+2 Bluff):</strong> claim another player's active sealed card without inspecting it. Immediately score <strong>+2 Bluff</strong>, peek secretly, and keep whatever is inside.</li>
           <li><strong>"Inspect!" — FALSE Claim:</strong> inspector scores <strong>+2</strong>, claimer scores <strong>−2</strong>. Card stays face-up and inspector plays their turn normally (and may claim it!).</li>
-          <li><strong>"Inspect!" — TRUE Claim:</strong> inspector scores <strong>−2</strong>, claimer scores <strong>+1</strong>. Card stays face-up, and inspector plays their turn <strong>but cannot claim that card this turn</strong>.</li>
+          <li><strong>"Inspect!" — TRUE Claim:</strong> inspector scores <strong>−2</strong>, claimer scores <strong>+2</strong> (unified ±2 Sealed Airlock scale!). Card stays face-up, and inspector plays their turn <strong>but cannot claim that card this turn</strong>.</li>
           <li><strong>Covering a card:</strong> any new card placed on the Sealed Airlock <em>permanently</em> cancels the previous card's claim (even if uncovered later via Claim or Grapple).</li>
         </ul>
       </div>
@@ -2095,7 +2177,7 @@ function openRulesDetailed(tab = 'tour') {
         <ul>
           <li><strong>Poison:</strong> claim "Colonist" or "Duo" on a Malfunction to bait an opponent with the +2 Blind Bet bonus.</li>
           <li><strong>Stash:</strong> claim "Malfunction" on a great card you can't keep yet, then salvage it later with a <strong>Grapple</strong> Duo.</li>
-          <li><strong>Trap an Inspection:</strong> claim "Malfunction" truthfully on a real Malfunction (or tell the truth on a strong card) to punish trigger-happy Inspections (−2 / +1).</li>
+          <li><strong>Trap an Inspection:</strong> claim "Malfunction" truthfully on a real Malfunction (or tell the truth on a strong card) to punish trigger-happy Inspections (−2 / +2).</li>
         </ul>
       </div>`;
   } else if (tab === 'bareme') {
@@ -2115,12 +2197,12 @@ function openRulesDetailed(tab = 'tour') {
         </table>
       </div>
       <div class="rules-box">
-        <h4>The 4 Tactical Duo Families (20 cards — 3 pts per played pair)</h4>
+        <h4>The 4 Bluff-Powered Duo Families (20 cards — 3 pts per played pair)</h4>
         <ul>
-          <li><strong style="color:#f5985b;">Thruster (4 cards):</strong> immediately take 1 extra full turn (<strong>max 1 extra turn in a row</strong>; a 2nd pair still scores its points).</li>
-          <li><strong style="color:#54c5d9;">Probe (6 cards):</strong> secretly look at the top 3 Deck cards, take 1 into hand, and return the other 2 in any order.</li>
+          <li><strong style="color:#f5985b;">Thruster (4 cards):</strong> dump 1 card from your hand face-down onto the Sealed Airlock with a claim <strong>for free</strong> (or draw 1 card instead).</li>
+          <li><strong style="color:#54c5d9;">Probe (6 cards):</strong> secretly spy on the top face-down Sealed Airlock card and look at the top <strong>2</strong> Deck cards to keep 1 (top <strong>3</strong> if Sealed Airlock is empty).</li>
           <li><strong style="color:#b8c7d9;">Grapple (6 cards):</strong> secretly search either the Open or Sealed Airlock (including buried/face-down cards), take 1, and return the rest in the same order &amp; facing.</li>
-          <li><strong style="color:#e87ab8;">Boarding (4 cards):</strong> pick an opponent and steal 1 random card from their hand (watch out: you might pull a Malfunction!).</li>
+          <li><strong style="color:#e87ab8;">Boarding (4 cards):</strong> hijack the Sealed Airlock! Secretly see its top card, <strong>replace its claim</strong> and become the claimer (Trap! &amp; Inspect!). If Sealed Airlock is empty, steal 1 random card from an opponent.</li>
         </ul>
       </div>`;
   } else if (tab === 'planetes') {
@@ -2149,11 +2231,11 @@ function openRulesDetailed(tab = 'tour') {
   } else if (tab === 'fin') {
     body = `
       <div class="rules-box">
-        <h4>Guaranteed Threshold vs Full Total</h4>
+        <h4>Safe Points vs Hidden Bonuses</h4>
         <ul>
-          <li><strong>Guaranteed Threshold to end a round:</strong> <strong>11 pts</strong> (2p) · <strong>10 pts</strong> (3p) · <strong>9 pts</strong> (4p) <em>(−1 on Hyperion)</em>.</li>
-          <li><strong>Guaranteed Total</strong> = Hand (sets + Complete Colony − Malfunctions + Terraformers at 1 pt each) + Played Duos + Bluff column — <strong>excluding the hidden +4/+6 Terraformer majority bonus</strong>, so you always know for certain when you qualify.</li>
-          <li><strong>Full Total</strong> (at reveal) = Guaranteed Total + Terraformer majority bonus.</li>
+          <li><strong>Safe Points required to end a round:</strong> <strong>11 pts</strong> (2p) · <strong>10 pts</strong> (3p) · <strong>9 pts</strong> (4p) <em>(−1 on Hyperion, checked when called)</em>.</li>
+          <li><strong>Safe Points</strong> = Hand (sets + Complete Colony − Malfunctions + Terraformers at 1 pt each) + Played Duos + Bluff column — <strong>excluding hidden bonuses (Terraformer majority / Secret Mission)</strong>.</li>
+          <li><strong>Full Total</strong> (at reveal) = Safe Points + hidden bonuses.</li>
         </ul>
       </div>
       <div class="rules-box">
@@ -2177,7 +2259,7 @@ function openRulesDetailed(tab = 'tour') {
 
   showModal(`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-      <h3 style="margin:0;">Complete Rules — AstroBluff v0.7</h3>
+      <h3 style="margin:0;">Complete Rules — AstroBluff v0.8</h3>
       <button onclick="closeModal()" class="btn btn-sm">Close ✕</button>
     </div>
     <div class="rules-tabs">

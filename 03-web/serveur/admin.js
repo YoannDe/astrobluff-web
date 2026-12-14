@@ -73,6 +73,29 @@ function validateLicenseSignature(rawKey) {
   return { valid: true, key: clean, pack, id, packs: PACK_TO_EXTS[pack] };
 }
 
+function defaultTelemetry() {
+  return {
+    startedAt: new Date().toISOString(),
+    rounds: 0,
+    sealedPlaced: 0,
+    liesPlaced: 0,
+    truthsPlaced: 0,
+    avarieSealed: 0,
+    contests: 0,
+    contestsFalse: 0,
+    contestsTrue: 0,
+    contestsDecoy: 0,
+    blindBets: 0,
+    traps: 0,
+    poseEnds: 0,
+    orbitEnds: 0,
+    orbitWins: 0,
+    deckEnds: 0,
+    duos: { Propulseur: 0, Sonde: 0, Grappin: 0, Abordage: 0, Contrebandier: 0 },
+    byPlanet: {},
+  };
+}
+
 function defaultStore() {
   return {
     access: {
@@ -96,6 +119,7 @@ function defaultStore() {
     },
     licenses: [],
     waitlist: [],
+    telemetry: defaultTelemetry(),
     audit: [],
   };
 }
@@ -132,6 +156,12 @@ class AdminManager {
           extensions: { ...def.extensions, ...(raw.extensions || {}) },
           licenses: Array.isArray(raw.licenses) ? raw.licenses : [],
           waitlist: Array.isArray(raw.waitlist) ? raw.waitlist : [],
+          telemetry: {
+            ...defaultTelemetry(),
+            ...(raw.telemetry || {}),
+            duos: { ...defaultTelemetry().duos, ...((raw.telemetry && raw.telemetry.duos) || {}) },
+            byPlanet: (raw.telemetry && raw.telemetry.byPlanet && typeof raw.telemetry.byPlanet === 'object') ? raw.telemetry.byPlanet : {},
+          },
           audit: Array.isArray(raw.audit) ? raw.audit : [],
         };
       }
@@ -505,6 +535,51 @@ class AdminManager {
     if (this.store.waitlist.length === before) return false;
     this.logAudit('WAITLIST_DELETE', clean);
     return true;
+  }
+
+  // ---- TÉLÉMÉTRIE PLAYTEST ANONYMISÉE ----
+  recordTelemetry(kind, data = {}) {
+    const t = this.store.telemetry || (this.store.telemetry = defaultTelemetry());
+    if (kind === 'sealed_placed') {
+      t.sealedPlaced++;
+      if (data.isLie) t.liesPlaced++;
+      else t.truthsPlaced++;
+      if (data.isAvarie) t.avarieSealed++;
+    } else if (kind === 'contest') {
+      t.contests++;
+      if (data.outcome === 'false') t.contestsFalse++;
+      else if (data.outcome === 'true') t.contestsTrue++;
+      else if (data.outcome === 'decoy') t.contestsDecoy++;
+    } else if (kind === 'blind_bet') {
+      t.blindBets++;
+      if (data.isTrap) t.traps++;
+    } else if (kind === 'duo_played' && data.fam) {
+      t.duos[data.fam] = (t.duos[data.fam] || 0) + 1;
+    } else if (kind === 'round_end') {
+      t.rounds++;
+      if (data.reason === 'pose') t.poseEnds++;
+      else if (data.reason === 'orbite') {
+        t.orbitEnds++;
+        if (data.orbitWon) t.orbitWins++;
+      } else t.deckEnds++;
+      const pid = String(data.planetId || 'aurore');
+      if (!t.byPlanet[pid]) t.byPlanet[pid] = { rounds: 0, orbitEnds: 0, orbitWins: 0, deckEnds: 0 };
+      const bp = t.byPlanet[pid];
+      bp.rounds++;
+      if (data.reason === 'orbite') {
+        bp.orbitEnds++;
+        if (data.orbitWon) bp.orbitWins++;
+      } else if (data.reason === 'deck') {
+        bp.deckEnds++;
+      }
+      this._saveStore();
+    }
+  }
+
+  resetTelemetry() {
+    this.store.telemetry = defaultTelemetry();
+    this.logAudit('TELEMETRY_RESET', 'Compteurs playtest remis à zéro');
+    return this.store.telemetry;
   }
 }
 

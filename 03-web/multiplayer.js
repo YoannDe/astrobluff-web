@@ -86,7 +86,7 @@
     roundLbl: (r) => `Round ${r}`,
     targetLbl: (t) => `Target: ${t} pts`,
     threshLbl: (t) => `Threshold: ${t} pts`,
-    guarLbl: (g, t) => `Guaranteed: ${g} / ${t}`,
+    guarLbl: (g, t) => `Safe Pts: ${g} / ${t}`,
     bluffLbl: (b) => `Bluff: ${b >= 0 ? '+' + b : b}`,
     colonyLbl: (p) => `★ Colony +${p}`,
     orbitAlert: (n) => `LAST ORBIT called by ${n}! Every other player gets one final turn.`,
@@ -163,8 +163,8 @@
     cumul: 'Cumul :',
     roundLbl: (r) => `Manche ${r}`,
     targetLbl: (t) => `Objectif : ${t} pts`,
-    threshLbl: (t) => `Seuil garanti : ${t} pts`,
-    guarLbl: (g, t) => `Total garanti : ${g} / ${t}`,
+    threshLbl: (t) => `Points sûrs requis : ${t}`,
+    guarLbl: (g, t) => `Points sûrs : ${g} / ${t}`,
     bluffLbl: (b) => `Bluff : ${b >= 0 ? '+' + b : b}`,
     colonyLbl: (p) => `★ Colonie +${p}`,
     orbitAlert: (n) => `DERNIÈRE ORBITE lancée par ${n} ! Chaque autre joueur joue un dernier tour.`,
@@ -364,7 +364,7 @@
       roomView.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <div style="display:flex;align-items:center;gap:8px;">
-            <span class="pill pill-gold">ASTROBLUFF v0.7</span>
+            <span class="pill pill-gold">ASTROBLUFF v0.8</span>
             <span class="pill pill-cyan">${T.roomTitle}</span>
           </div>
           <button type="button" onclick="MP.leaveRoom()" class="btn btn-sm btn-red">${T.leaveRoom}</button>
@@ -1109,6 +1109,24 @@
           <div class="modal-cards">${renderCardHTML(card)}</div>
           <button onclick="MP.dismissEventModal()" class="btn btn-primary" style="width:100%;">${T.continueBtn}</button>
         `);
+      } else if (ev.kind === 'propulseur_draw') {
+        const card = locCard(ev.card);
+        showModal(`
+          <h3>🚀 ${IS_EN ? 'Thruster — Card Drawn' : 'Propulseur — Carte piochée'}</h3>
+          <div class="modal-cards">${renderCardHTML(card)}</div>
+          <button onclick="MP.dismissEventModal()" class="btn btn-primary" style="width:100%;">${T.continueBtn}</button>
+        `);
+      } else if (ev.kind === 'sonde_peek' && ev.peekSealed) {
+        const sc = locCard(ev.peekSealed.card);
+        const ann = ev.peekSealed.annLab ? locFam(ev.peekSealed.annLab) : '';
+        showModal(`
+          <h3>📡 ${IS_EN ? 'Probe — Sealed Airlock Intel!' : 'Sonde — Espionnage du Sas scellé !'}</h3>
+          <p>${ann
+            ? (IS_EN ? `Claimed <strong>"${ann}"</strong> by ${escHtml(ev.peekSealed.annByName)} — actual card:` : `Annoncée <strong>« ${ann} »</strong> par ${escHtml(ev.peekSealed.annByName)} — vraie carte :`)
+            : (IS_EN ? 'Face-down card on top of the Sealed Airlock:' : 'Carte face cachée au sommet du Sas scellé :')}</p>
+          <div class="modal-cards">${renderCardHTML(sc)}</div>
+          <button onclick="MP.dismissEventModal()" class="btn btn-primary" style="width:100%;">${T.continueBtn}</button>
+        `);
       }
     },
 
@@ -1170,10 +1188,45 @@
         `);
       } else if (pend.type === 'sonde_pick') {
         const cards = pend.cards.map(locCard);
+        let spyHtml = '';
+        if (pend.peekSealed) {
+          const sc = locCard(pend.peekSealed.card);
+          const ann = pend.peekSealed.annLab ? locFam(pend.peekSealed.annLab) : '';
+          spyHtml = `
+            <div style="background:rgba(18,110,150,0.18);border:1px solid var(--cyan);border-radius:12px;padding:10px;margin-bottom:12px;">
+              <div style="font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:6px;">
+                📡 ${IS_EN ? 'SECRET INTEL — Top of Sealed Airlock' : 'ESPIONNAGE SECRET — Dessus du Sas scellé'}
+                ${ann ? ` (${IS_EN ? 'Claimed' : 'Annoncée'} « ${ann} » ${IS_EN ? 'by' : 'par'} ${escHtml(pend.peekSealed.annByName)})` : ''}
+              </div>
+              <div class="modal-cards" style="margin:6px 0 0;">${renderCardHTML(sc, { sm: true })}</div>
+            </div>`;
+        }
         showModal(`
-          <h3>${IS_EN ? 'Probe — Pick 1 card to take' : 'Sonde — Choisissez 1 carte à prendre'}</h3>
+          <h3>📡 ${IS_EN ? 'Probe — Pick 1 deck card to take' : 'Sonde — Choisissez 1 carte de la pioche'}</h3>
+          ${spyHtml}
           <div class="modal-cards">
             ${cards.map((c, i) => renderCardHTML(c, { clickable: true, onclick: `MP.sendAction({type:'sonde_pick', index:${i}})` })).join('')}
+          </div>
+        `);
+      } else if (pend.type === 'propulseur_dump') {
+        const myHand = (S.players[S.myId].hand || []).map(locCard);
+        if (!myHand.length) return;
+        if (!this.dumpSelectedId || !myHand.some(c => c.id === this.dumpSelectedId)) {
+          this.dumpSelectedId = (myHand.find(c => c.canonFam === 'Avarie' || c.canonFam === 'Leurre') || myHand[0]).id;
+        }
+        this.renderPropulseurDumpModal();
+      } else if (pend.type === 'abordage_hijack') {
+        const sc = locCard(pend.card);
+        const oldAnn = pend.oldAnnLab ? locFam(pend.oldAnnLab) : '';
+        showModal(`
+          <h3>🏴‍☠️ ${IS_EN ? 'Boarding — Hijack the Sealed Airlock!' : 'Abordage — Piratez l\'annonce du Sas scellé !'}</h3>
+          <p>${IS_EN
+            ? `You secretly see the top sealed card${oldAnn ? ` (was "${oldAnn}" by ${escHtml(pend.oldAnnByName)})` : ''}. Choose a NEW claim — YOU become the claimer (you score Trap! or face Inspect!):`
+            : `Vous voyez en secret la carte du dessus du Sas scellé${oldAnn ? ` (était « ${oldAnn} » par ${escHtml(pend.oldAnnByName)})` : ''}. Choisissez une NOUVELLE annonce — VOUS devenez l'annonceur (Piège ! & Contrôle !) :`}</p>
+          <div class="modal-cards">${renderCardHTML(sc)}</div>
+          <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">${IS_EN ? 'Your new claim aloud:' : 'Votre nouvelle annonce :'}</div>
+          <div class="ann-grid">
+            ${ANNOUNCE_LABS.map(l => `<button onclick="MP.sendAction({type:'abordage_hijack', annLab:'${canonFam(l)}'})" class="btn btn-sm" style="background:${FAM[l] ? FAM[l].col : '#126e96'};color:#fff;">« ${l} »</button>`).join('')}
           </div>
         `);
       } else if (pend.type === 'sonde_order') {
@@ -1245,6 +1298,29 @@
     confirmDump(canonAnn) {
       closeModal();
       this.sendAction({ type: 'dump', cardId: this.dumpSelectedId, annLab: canonAnn });
+    },
+
+    renderPropulseurDumpModal() {
+      const S = this.state;
+      if (!S) return;
+      const myHand = (S.players[S.myId].hand || []).map(locCard);
+      const sel = myHand.find(c => c.id === this.dumpSelectedId) || myHand[0];
+      showModal(`
+        <h3>🚀 ${IS_EN ? 'Thruster — Free Express Jettison!' : 'Propulseur — Largage express gratuit !'}</h3>
+        <p>${IS_EN
+          ? 'Pick 1 card from your hand to seal face-down with a claim for free (or draw 1 card instead):'
+          : 'Choisissez 1 carte de votre main à larguer gratuitement sur le Sas scellé avec une annonce (ou piochez 1 carte) :'}</p>
+        <div class="modal-cards">
+          ${myHand.map(c => renderCardHTML(c, { sm: true, clickable: true, selected: c.id === sel.id, onclick: `MP.dumpSelectedId=${c.id}; MP.renderPropulseurDumpModal();` })).join('')}
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">${IS_EN ? 'Claim aloud:' : 'Annoncer à voix haute :'}</div>
+        <div class="ann-grid">
+          ${ANNOUNCE_LABS.map(l => `<button onclick="MP.sendAction({type:'propulseur_dump', cardId:${sel.id}, annLab:'${canonFam(l)}'})" class="btn btn-sm" style="background:${FAM[l] ? FAM[l].col : '#126e96'};color:#fff;">« ${l} »</button>`).join('')}
+        </div>
+        <button onclick="MP.sendAction({type:'propulseur_dump', skip:true})" class="btn btn-cyan btn-sm" style="margin-top:12px;width:100%;">
+          ${IS_EN ? 'Skip dump & Draw 1 card instead' : 'Ne pas larguer — Piocher 1 carte à la place'}
+        </button>
+      `);
     },
 
     renderRoundSummaryModal(sum) {

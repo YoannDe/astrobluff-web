@@ -549,11 +549,11 @@
   <!-- LOBBY -->
   <div id="lobby" class="lobby">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-      <span class="pill pill-gold">ASTROBLUFF v0.7</span>
+      <span class="pill pill-gold">ASTROBLUFF v0.8</span>
       <span class="pill pill-cyan">Prototype jouable</span>
     </div>
     <h2>Tester le jeu en solo contre l'IA</h2>
-    <p>Toutes les règles v0.7 sont intégrées : les 58 cartes illustrées, les 9 cartes Planète, le Sas ouvert &amp; Sas scellé (+2 pari / Contrôle ! +2/−2), le bonus Colonie autonome (+2), les 4 Duos tactiques (+3 pts) et la Dernière orbite (+2).</p>
+    <p>Règles v0.8 : les 58 cartes illustrées, les 9 Planètes, le Sas scellé au barème unique ±2 (pari +2 / Contrôle ! ±2 / Piège ! +2), les 4 Duos orientés Bluff (+3 pts), la Colonie autonome (+2) et la Dernière orbite (+2).</p>
 
     <div class="opt-group">
       <span class="opt-label">Nombre de joueurs</span>
@@ -619,7 +619,7 @@
         <h1>ASTROBLUFF</h1>
         <span id="hud-round" class="pill pill-gold">Manche 1</span>
         <span id="hud-target" class="pill">Objectif : 46 pts</span>
-        <span id="hud-seuil" class="pill pill-teal">Seuil garanti : 11 pts</span>
+        <span id="hud-seuil" class="pill pill-teal">Points sûrs requis : 11</span>
         <span id="hud-exts" class="pill pill-cyan hidden"></span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -701,7 +701,7 @@
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
           <span id="phase-msg" class="phase-msg">À votre tour : choisissez une action</span>
           <span id="you-cumul" class="pill">Cumul : 0</span>
-          <span id="you-guar" class="pill pill-teal">Total garanti : 0</span>
+          <span id="you-guar" class="pill pill-teal">Points sûrs : 0</span>
           <span id="you-bluff" class="pill pill-gold">Bluff : 0</span>
           <span id="you-colony" class="pill hidden" style="border-color:var(--gold);color:var(--gold);">★ Colonie +2</span>
           <span id="you-cmd" class="cmd-pill hidden"></span>
@@ -743,10 +743,10 @@ const FAM = {
   Minerai:       { col: '#a86e0c', tint: '#f5e8cc', short: '+1 · Colonie', duo: false },
   Terraformeur:  { col: '#683091', tint: '#ebe0f5', short: '+1 · +4 maj.', duo: false },
   Avarie:        { col: '#b02722', tint: '#f7ddda', short: '−2 en main', duo: false },
-  Propulseur:    { col: '#c95414', tint: '#fae2d2', short: 'Rejoue 1 tour', duo: true },
-  Sonde:         { col: '#126e96', tint: '#d7ecf5', short: 'Top 3 → 1', duo: true },
+  Propulseur:    { col: '#c95414', tint: '#fae2d2', short: 'Largage gratuit', duo: true },
+  Sonde:         { col: '#126e96', tint: '#d7ecf5', short: 'Espion Sas +2', duo: true },
   Grappin:       { col: '#3a4756', tint: '#dfe4ea', short: 'Fouille 1 sas', duo: true },
-  Abordage:      { col: '#8f1d5e', tint: '#f3dae9', short: 'Vole 1 carte', duo: true },
+  Abordage:      { col: '#8f1d5e', tint: '#f3dae9', short: 'Pirate annonce', duo: true },
   // Extension 2 : Contrebande & Sabotage
   Leurre:        { col: '#c47910', tint: '#fbf0d9', short: 'Piège Contrôle +3', duo: false, ext: 'contrebande' },
   Contrebandier: { col: '#0f5c7a', tint: '#d6ecf2', short: 'Échange Sas scellé', duo: true, ext: 'contrebande' },
@@ -1735,7 +1735,7 @@ function humanContest() {
   const vrai = annLab === labOf(top.card.fam);
   if (vrai) {
     const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
-    const gain = addBluff(poser, 1);
+    const gain = addBluff(poser, 2); // v0.8 : barème unique ±2 au Sas scellé !
     G.blockedSealedThisTurn = true;
     addLog(`CONTRÔLE ! « ${annLab} » était VRAI (${top.card.fam}) : Vous ${pen}, ${poser.name} +${gain}. Carte bloquée ce tour.`, 'alert');
     showModal(`
@@ -1932,20 +1932,45 @@ function humanPlayDuo(fam) {
   addLog(`Vous posez une paire de ${fam} (+${pts} pts) !`, 'good');
 
   if (fam === 'Propulseur') {
-    if (!G.extraTurnUsed) {
-      G.extraTurnQueued = true;
-      G.extraTurnUsed = true;
-      addLog(`Effet Propulseur : vous rejouerez aussitôt un tour complet !`, 'good');
+    // v0.8 : Largage express gratuit sur le Sas scellé (+ annonce) OU pioche 1 carte !
+    if (you.hand.length > 0) {
+      dumpSelectedId = (you.hand.find(c => c.fam === 'Avarie' || c.fam === 'Leurre') || you.hand[0]).id;
+      renderPropulseurDumpModal();
+    } else if (G.deck.length > 0) {
+      const dr = G.deck.pop();
+      you.hand.push(dr);
+      addLog(`Propulseur : main vide, vous piochez ${dr.fam} !`, 'good');
+      showModal(`
+        <h3>🚀 Propulseur — Carte piochée</h3>
+        <div class="modal-cards">${renderCardHTML(dr)}</div>
+        <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer</button>
+      `);
     } else {
-      addLog(`Propulseur : limite de 1 tour supplémentaire atteinte (points conservés).`, '');
+      render();
     }
-    render();
   } else if (fam === 'Sonde') {
-    const k = Math.min(3, G.deck.length);
-    if (k === 0) { addLog(`Sonde : pioche vide, effet perdu (+${pts} pts conservés).`); render(); return; }
+    // v0.8 : Espionne secrètement le dessus du Sas scellé + regarde top 2 pioche (ou 3 si sas vide)
+    const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+    const peekSealed = (topS && !topS.faceUp) ? topS : null;
+    const k = Math.min(peekSealed ? 2 : 3, G.deck.length);
+    if (k === 0) {
+      if (peekSealed) {
+        addLog(`📡 Sonde : vous espionnez en secret le dessus du Sas scellé.`, 'bluff');
+        showModal(`
+          <h3>📡 Sonde — Espionnage du Sas scellé !</h3>
+          <p>${peekSealed.annLab ? `Annoncée <strong>« ${peekSealed.annLab} »</strong> par ${G.players[peekSealed.annBy].name} — vraie carte :` : 'Carte face cachée au sommet du Sas scellé :'}</p>
+          <div class="modal-cards">${renderCardHTML(peekSealed.card)}</div>
+          <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer</button>
+        `);
+      } else {
+        addLog(`Sonde : pioche et sas vides (+${pts} pts conservés).`);
+        render();
+      }
+      return;
+    }
     const drawn = [];
     for (let i = 0; i < k; i++) drawn.push(G.deck.pop());
-    openSondeModal(drawn);
+    openSondeModal(drawn, peekSealed);
   } else if (fam === 'Grappin') {
     if (G.sasOpen.length === 0 && G.sasSealed.length === 0) {
       addLog(`Grappin : les deux sas sont vides, effet perdu (+${pts} pts conservés).`);
@@ -1953,9 +1978,15 @@ function humanPlayDuo(fam) {
     }
     openGrappinChooseSas();
   } else if (fam === 'Abordage') {
+    // v0.8 : Pirate l'annonce du dessus du Sas scellé (si face cachée) ! Sinon vol aléatoire classique.
+    const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+    if (topS && !topS.faceUp) {
+      openAbordageHijackModal(topS);
+      return;
+    }
     const targets = G.players.filter(p => p.id !== 0 && p.hand.length > 0);
     if (!targets.length) {
-      addLog(`Abordage : aucun adversaire n'a de carte en main (+${pts} pts conservés).`);
+      addLog(`Abordage : Sas scellé vide et aucun adversaire n'a de carte (+${pts} pts conservés).`);
       render(); return;
     }
     if (targets.length === 1) {
@@ -1963,7 +1994,7 @@ function humanPlayDuo(fam) {
     } else {
       showModal(`
         <h3>Abordage — Choisissez une cible</h3>
-        <p>Volez 1 carte au hasard dans la main d'un adversaire :</p>
+        <p>Le Sas scellé est vide : volez 1 carte au hasard dans la main d'un adversaire :</p>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${targets.map(t => `<button onclick="executeHumanAbordage(${t.id})" class="btn btn-primary">${t.name} (${t.hand.length} carte${t.hand.length>1?'s':''} en main)</button>`).join('')}
         </div>
@@ -1972,6 +2003,67 @@ function humanPlayDuo(fam) {
   } else if (fam === 'Contrebandier') {
     openContrebandierModal();
   }
+}
+
+function renderPropulseurDumpModal() {
+  const hand = G.players[0].hand;
+  if (!hand.length) { closeModal(); render(); return; }
+  const sel = hand.find(c => c.id === dumpSelectedId) || hand[0];
+  showModal(`
+    <h3>🚀 Propulseur — Largage express gratuit !</h3>
+    <p>Larguez gratuitement 1 carte de votre main sur le Sas scellé avec une annonce (ou piochez 1 carte à la place) :</p>
+    <div class="modal-cards">
+      ${hand.map(c => renderCardHTML(c, { sm: true, clickable: true, selected: c.id === sel.id, onclick: `dumpSelectedId=${c.id}; renderPropulseurDumpModal();` })).join('')}
+    </div>
+    <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">Annoncer à voix haute :</div>
+    <div class="ann-grid">
+      ${ANNOUNCE_LABS.map(l => `<button onclick="confirmPropulseurDump('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">« ${l} »</button>`).join('')}
+    </div>
+    <button onclick="skipPropulseurDump()" class="btn btn-cyan btn-sm" style="margin-top:12px;width:100%;">Ne pas larguer — Piocher 1 carte à la place</button>
+  `);
+}
+
+function confirmPropulseurDump(ann) {
+  const hand = G.players[0].hand;
+  const idx = hand.findIndex(c => c.id === dumpSelectedId);
+  if (idx < 0) { closeModal(); render(); return; }
+  const [card] = hand.splice(idx, 1);
+  sealCard(card, ann, 0);
+  addLog(`🚀 Propulseur : vous larguez gratuitement 1 carte sur le Sas scellé en annonçant « ${ann} » !`, 'bluff');
+  closeModal(); render();
+}
+
+function skipPropulseurDump() {
+  closeModal();
+  if (G.deck.length > 0) {
+    const dr = G.deck.pop();
+    G.players[0].hand.push(dr);
+    addLog(`🚀 Propulseur : vous piochez ${dr.fam} !`, 'good');
+  }
+  render();
+}
+
+function openAbordageHijackModal(topS) {
+  const oldTxt = topS.annLab ? ` (était « ${topS.annLab} » par ${G.players[topS.annBy].name})` : '';
+  showModal(`
+    <h3>🏴‍☠️ Abordage — Piratez l'annonce du Sas scellé !</h3>
+    <p>Vous espionnez la carte du dessus du Sas scellé${oldTxt}. Remplacez son annonce — <strong>VOUS devenez l'annonceur</strong> (vous touchez le Piège ! ou subissez le Contrôle !) :</p>
+    <div class="modal-cards">${renderCardHTML(topS.card)}</div>
+    <div style="font-size:12px;font-weight:700;color:var(--gold);text-align:center;">Votre nouvelle annonce :</div>
+    <div class="ann-grid">
+      ${ANNOUNCE_LABS.map(l => `<button onclick="confirmAbordageHijack('${l}')" class="btn btn-sm" style="background:${FAM[l]?FAM[l].col:'#126e96'};color:#fff;">« ${l} »</button>`).join('')}
+    </div>
+  `);
+}
+
+function confirmAbordageHijack(ann) {
+  const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+  if (topS && !topS.faceUp) {
+    topS.annLab = ann;
+    topS.annBy = 0;
+    addLog(`🏴‍☠️ Abordage : vous piratez le Sas scellé → désormais « ${ann} » par Vous !`, 'bluff');
+  }
+  closeModal(); render();
 }
 
 function openContrebandierModal() {
@@ -2033,11 +2125,19 @@ function executeHumanContrebandier(cardId) {
 }
 
 let sondeCards = [];
-function openSondeModal(drawn) {
+function openSondeModal(drawn, peekSealed = null) {
   sondeCards = drawn;
+  const spyHtml = peekSealed ? `
+    <div style="background:rgba(18,110,150,0.18);border:1px solid var(--cyan);border-radius:12px;padding:10px;margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:6px;">
+        📡 ESPIONNAGE SECRET — Dessus du Sas scellé ${peekSealed.annLab ? `(Annoncée « ${peekSealed.annLab} » par ${G.players[peekSealed.annBy].name})` : ''}
+      </div>
+      <div class="modal-cards" style="margin:6px 0 0;">${renderCardHTML(peekSealed.card, { sm: true })}</div>
+    </div>` : '';
   showModal(`
-    <h3>Sonde — Choisissez 1 carte à prendre</h3>
-    <p>Voici le dessus de la pioche. Cliquez sur la carte que vous prenez en main :</p>
+    <h3>📡 Sonde — Choisissez 1 carte de la pioche</h3>
+    ${spyHtml}
+    <p>Cliquez sur la carte du dessus de la pioche que vous prenez en main :</p>
     <div class="modal-cards">
       ${drawn.map((c, i) => renderCardHTML(c, { clickable: true, onclick: `pickSonde(${i})` })).join('')}
     </div>
@@ -2268,7 +2368,7 @@ function runAITurn() {
         const vrai = annLab === labOf(topS.card.fam);
         if (vrai) {
           const pen = addBluff(p, cmd === 'kael' ? -1 : -2);
-          const gain = addBluff(poser, 1);
+          const gain = addBluff(poser, 2); // v0.8 : barème unique ±2
           G.blockedSealedThisTurn = true;
           p.speech = `« Contrôle ! » Raté (${pen})`;
           addLog(`${p.name} crie « Contrôle ! » sur « ${annLab} » : VRAI (${topS.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`, 'bluff');
@@ -2402,9 +2502,26 @@ function runAITurn() {
         played = true;
 
         if (dk === 'Propulseur') {
-          if (!G.extraTurnUsed) { extra = true; G.extraTurnUsed = true; }
+          let worstIdx = -1, worstVal = Infinity;
+          p.hand.forEach((c, idx) => {
+            const v = aiCardVal(c.fam, p.hand.filter((_, j) => j !== idx), pid, cmd);
+            if (v < worstVal) { worstVal = v; worstIdx = idx; }
+          });
+          if (worstIdx >= 0 && worstVal <= 1.1) {
+            const [card] = p.hand.splice(worstIdx, 1);
+            const ann = (card.fam === 'Avarie' || card.fam === 'Leurre')
+              ? ['Colon','Habitat','Minerai','Terraformeur','Duo'][Math.floor(Math.random()*5)]
+              : labOf(card.fam);
+            sealCard(card, ann, p.id);
+            p.speech = `Propulseur — largue : « ${ann} ! »`;
+            addLog(`🚀 Propulseur : ${p.name} largue gratuitement 1 carte sur le Sas scellé en annonçant « ${ann} » !`, 'bluff');
+          } else if (G.deck.length > 0) {
+            p.hand.push(G.deck.pop());
+            addLog(`🚀 Propulseur : ${p.name} pioche 1 carte.`, 'good');
+          }
         } else if (dk === 'Sonde') {
-          const k = Math.min(3, G.deck.length);
+          const hasSealed = G.sasSealed.length > 0 && !G.sasSealed[G.sasSealed.length - 1].faceUp;
+          const k = Math.min(hasSealed ? 2 : 3, G.deck.length);
           if (k > 0) {
             const dr = [];
             for (let j = 0; j < k; j++) dr.push(G.deck.pop());
@@ -2413,6 +2530,7 @@ function runAITurn() {
             dr.sort((x, y) => aiCardVal(x.fam, p.hand, pid, cmd) - aiCardVal(y.fam, p.hand, pid, cmd));
             for (const x of dr) G.deck.push(x);
           }
+          if (hasSealed) addLog(`📡 ${p.name} espionne le Sas scellé et la pioche (Sonde).`, 'bluff');
         } else if (dk === 'Grappin') {
           let best = null;
           for (const [which, pile] of [['open', G.sasOpen], ['sealed', G.sasSealed]]) {
@@ -2428,17 +2546,28 @@ function runAITurn() {
             addLog(`${p.name} fouille le ${best.which==='open'?'Sas ouvert':'Sas scellé'} au Grappin.`);
           }
         } else if (dk === 'Abordage') {
-          const tgts = G.players.filter(x => x.id !== p.id && x.hand.length > 0);
-          if (tgts.length) {
-            tgts.sort((a, b) => b.hand.length - a.hand.length);
-            const tgt = tgts[0];
-            const r = Math.floor(Math.random() * tgt.hand.length);
-            const [st] = tgt.hand.splice(r, 1);
-            p.hand.push(st);
-            if (tgt.id === 0) {
-              addLog(`${p.name} vous vole ${st.fam} (${st.flavor}) par Abordage !`, st.fam==='Avarie'?'good':'alert');
-            } else {
-              addLog(`${p.name} vole 1 carte à ${tgt.name} par Abordage.`);
+          const topS = G.sasSealed.length ? G.sasSealed[G.sasSealed.length - 1] : null;
+          if (topS && !topS.faceUp) {
+            const newAnn = (topS.card.fam === 'Avarie' || topS.card.fam === 'Leurre')
+              ? ['Colon','Habitat','Minerai','Terraformeur','Duo'][Math.floor(Math.random()*5)]
+              : labOf(topS.card.fam);
+            topS.annLab = newAnn;
+            topS.annBy = p.id;
+            p.speech = `Abordage ! « ${newAnn} ! »`;
+            addLog(`🏴‍☠️ Abordage : ${p.name} pirate l'annonce du Sas scellé → « ${newAnn} » par ${p.name} !`, 'bluff');
+          } else {
+            const tgts = G.players.filter(x => x.id !== p.id && x.hand.length > 0);
+            if (tgts.length) {
+              tgts.sort((a, b) => b.hand.length - a.hand.length);
+              const tgt = tgts[0];
+              const r = Math.floor(Math.random() * tgt.hand.length);
+              const [st] = tgt.hand.splice(r, 1);
+              p.hand.push(st);
+              if (tgt.id === 0) {
+                addLog(`${p.name} vous vole ${st.fam} (${st.flavor}) par Abordage !`, st.fam==='Avarie'?'good':'alert');
+              } else {
+                addLog(`${p.name} vole 1 carte à ${tgt.name} par Abordage.`);
+              }
             }
           }
         } else if (dk === 'Contrebandier') {
@@ -2697,7 +2826,7 @@ function openRulesDetailed(tab = 'tour') {
           <li><strong>Parier à l'aveugle (+2 en Bluff) :</strong> prenez la carte scellée d'un autre joueur sans la contrôler. Vous notez immédiatement <strong>+2</strong> en Bluff, puis découvrez la carte en secret et assumez son contenu.</li>
           <li><strong>« Piège ! » (+2 en Bluff pour le poseur) :</strong> si vous prenez à l'aveugle une <strong>Avarie</strong> annoncée sous une autre famille, le poseur remporte +2 Bluff !</li>
           <li><strong>« Contrôle ! » — Annonce FAUSSE :</strong> le contrôleur note <strong>+2</strong>, l'annonceur note <strong>−2</strong>. La carte reste face visible et le contrôleur joue son tour normalement (il peut même la prendre !).</li>
-          <li><strong>« Contrôle ! » — Annonce VRAIE :</strong> le contrôleur note <strong>−2</strong>, l'annonceur note <strong>+1</strong>. La carte reste face visible, et le contrôleur joue son tour <strong>mais ne peut pas prendre cette carte ce tour-ci</strong>.</li>
+          <li><strong>« Contrôle ! » — Annonce VRAIE :</strong> le contrôleur note <strong>−2</strong>, l'annonceur note <strong>+2</strong> (barème unique ±2 au Sas scellé !). La carte reste face visible, et le contrôleur joue son tour <strong>mais ne peut pas prendre cette carte ce tour-ci</strong>.</li>
           <li><strong>Enterrer une carte :</strong> toute nouvelle carte posée sur le Sas scellé efface <em>définitivement</em> l'annonce de la précédente (même si elle réapparaît plus tard après un Récupérer ou Grappin).</li>
         </ul>
       </div>
@@ -2726,12 +2855,12 @@ function openRulesDetailed(tab = 'tour') {
         </table>
       </div>
       <div class="rules-box">
-        <h4>Les 4 familles de Duos (20 cartes — 3 pts par paire posée)</h4>
+        <h4>Les 4 familles de Duos orientés Bluff (20 cartes — 3 pts par paire posée)</h4>
         <ul>
-          <li><strong style="color:#f5985b;">Propulseur (4 cartes) :</strong> rejoue un tour complet aussitôt (<strong>1 tour supplémentaire max de suite</strong> ; une 2e paire vaut quand même ses points).</li>
-          <li><strong style="color:#54c5d9;">Sonde (6 cartes) :</strong> regarde les 3 cartes du dessus de la pioche, prends-en 1, remets les 2 autres dans l'ordre choisi.</li>
+          <li><strong style="color:#f5985b;">Propulseur (4 cartes) :</strong> larguez <strong>gratuitement</strong> 1 carte de votre main face cachée sur le Sas scellé avec une annonce (ou piochez 1 carte si vous ne voulez rien larguer).</li>
+          <li><strong style="color:#54c5d9;">Sonde (6 cartes) :</strong> espionnez en secret le dessus du Sas scellé (si face cachée) et regardez les <strong>2</strong> premières cartes de la pioche pour en garder 1 (<strong>3</strong> cartes si le Sas scellé est vide).</li>
           <li><strong style="color:#b8c7d9;">Grappin (6 cartes) :</strong> fouille en secret le Sas ouvert ou le Sas scellé (cartes cachées et enterrées comprises), prends-en 1, remets le reste dans le même ordre et sens.</li>
-          <li><strong style="color:#e87ab8;">Abordage (4 cartes) :</strong> choisis un adversaire et vole 1 carte au hasard dans sa main (tu peux tomber sur une Avarie !).</li>
+          <li><strong style="color:#e87ab8;">Abordage (4 cartes) :</strong> piratez le Sas scellé ! Regardez en secret la carte du dessus, <strong>remplacez son annonce</strong> et devenez l'annonceur (Piège ! &amp; Contrôle !). Si le Sas scellé est vide : volez 1 carte au hasard à un adversaire.</li>
         </ul>
       </div>`;
   } else if (tab === 'planetes') {
@@ -2755,11 +2884,11 @@ function openRulesDetailed(tab = 'tour') {
   } else if (tab === 'fin') {
     body = `
       <div class="rules-box">
-        <h4>Seuil garanti vs Total complet</h4>
+        <h4>Points sûrs vs Bonus cachés</h4>
         <ul>
-          <li><strong>Seuil garanti pour se poser :</strong> <strong>11 pts</strong> (2j) · <strong>10 pts</strong> (3j) · <strong>9 pts</strong> (4j) · <strong>8 pts</strong> (5–6j) <em>(−1 sur Hyperion, +1 sur Ceinture de Cristal)</em>.</li>
-          <li><strong>Total garanti</strong> = Main (collections + Colonie autonome − Avaries + Terraformeurs) + Duos joués + colonne Bluff — <strong>hors bonus caché de majorité / mission</strong>.</li>
-          <li><strong>Total complet</strong> (à la révélation) = Total garanti + bonus de majorité des Terraformeurs (+ Mission secrète en Ext. 1).</li>
+          <li><strong>Points sûrs requis pour se poser :</strong> <strong>11 pts</strong> (2j) · <strong>10 pts</strong> (3j) · <strong>9 pts</strong> (4j) · <strong>8 pts</strong> (5–6j) <em>(−1 sur Hyperion, +1 sur Ceinture de Cristal)</em>.</li>
+          <li><strong>Points sûrs</strong> = Main (collections + Colonie autonome − Avaries + Terraformeurs) + Duos joués + colonne Bluff — <strong>hors bonus cachés (majorité / mission)</strong>.</li>
+          <li><strong>Score complet</strong> (à la révélation) = Points sûrs + bonus cachés (majorité des Terraformeurs + Mission secrète en Ext. 1). Sur <strong>Hyperion</strong>, le seuil est vérifié au moment de l'annonce.</li>
         </ul>
       </div>
       <div class="rules-box">

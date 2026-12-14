@@ -1,7 +1,9 @@
 'use strict';
 
 // ============================================================================
-// ASTROBLUFF v0.7 — MOTEUR DE JEU AUTORITAIRE CÔTÉ SERVEUR (BASE + 4 EXTENSIONS)
+// ASTROBLUFF v0.8 — MOTEUR DE JEU AUTORITAIRE CÔTÉ SERVEUR (BASE + 4 EXTENSIONS)
+// Nouveautés v0.8 : Duos orientés Bluff (Propulseur, Sonde, Abordage, Grappin)
+//                   + barème unique ±2 au Sas scellé + télémétrie playtest.
 // ============================================================================
 
 const DUOS = ['Propulseur', 'Sonde', 'Grappin', 'Abordage', 'Contrebandier'];
@@ -209,6 +211,7 @@ class AstroBluffGame {
     this.np = np;
     this.target = getTarget(np);
     this.activeExts = activeExts;
+    this.onTelemetry = typeof options.onTelemetry === 'function' ? options.onTelemetry : null;
     this.round = 0;
     this.planetDeck = pOrder;
     this.planet = null;
@@ -344,6 +347,11 @@ class AstroBluffGame {
     );
   }
 
+  emitTelemetry(kind, data = {}) {
+    if (!this.onTelemetry) return;
+    try { this.onTelemetry(kind, data); } catch (_) {}
+  }
+
   sealCard(card, annLab, byId) {
     if (this.sasSealed.length > 0) {
       const prev = this.sasSealed[this.sasSealed.length - 1];
@@ -351,6 +359,12 @@ class AstroBluffGame {
       prev.annBy = null;
     }
     this.sasSealed.push({ card, faceUp: false, annLab, annBy: byId });
+    if (annLab) {
+      this.emitTelemetry('sealed_placed', {
+        isLie: annLab !== labOf(card.fam),
+        isAvarie: card.fam === 'Avarie',
+      });
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -437,6 +451,7 @@ class AstroBluffGame {
       const pen = this.addBluff(p, p.commander === 'kael' ? -1 : -2);
       const gain = this.addBluff(poser, 3);
       this.blockedSealedThisTurn = true;
+      this.emitTelemetry('contest', { outcome: 'decoy' });
       p.speech = `⚡ LEURRE ! (${pen} Bluff)`;
       this.addLog(
         `⚡ LEURRE ! ${p.name} contrôle « ${annLab} » : ${p.name} ${pen}, ${poser.name} +${gain}. Carte bloquée ce tour.`,
@@ -456,8 +471,9 @@ class AstroBluffGame {
     const vrai = annLab === labOf(top.card.fam);
     if (vrai) {
       const pen = this.addBluff(p, p.commander === 'kael' ? -1 : -2);
-      const gain = this.addBluff(poser, 1);
+      const gain = this.addBluff(poser, 2); // v0.8 : barème unique ±2 au Sas scellé !
       this.blockedSealedThisTurn = true;
+      this.emitTelemetry('contest', { outcome: 'true' });
       p.speech = `« Contrôle ! » Vrai (${pen})`;
       this.addLog(
         `CONTRÔLE ! ${p.name} sur « ${annLab} » : VRAI (${top.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`,
@@ -476,6 +492,7 @@ class AstroBluffGame {
 
     const gain = this.addBluff(p, 2);
     const pen = this.addBluff(poser, -2);
+    this.emitTelemetry('contest', { outcome: 'false' });
     p.speech = `« Contrôle ! » Mensonge (+${gain}) !`;
     this.addLog(
       `CONTRÔLE ! ${p.name} sur « ${annLab} » : FAUX (${top.card.fam}) → ${p.name} +${gain}, ${poser.name} ${pen} !`,
@@ -522,6 +539,7 @@ class AstroBluffGame {
       if (isTrap && poser) {
         trapGain = this.addBluff(poser, poser.commander === 'nova' ? 3 : 2);
       }
+      if (gotPrime) this.emitTelemetry('blind_bet', { isTrap: !!isTrap });
       const annTxtFr = item.annLab ? ` (annoncée « ${item.annLab} »)` : '';
       const annTxtEn = item.annLab ? ` (claimed "${FAM_EN[item.annLab]}")` : '';
       p.speech = isTrap
@@ -592,6 +610,7 @@ class AstroBluffGame {
     }
     const pts = duoPoints(fam, this.planet.id, p.commander);
     p.duos.push({ fam, pts });
+    this.emitTelemetry('duo_played', { fam });
     this.addLog(
       `${p.name} pose une paire de ${fam} (+${pts} pts) !`,
       `${p.name} plays a ${FAM_EN[fam]} Duo (+${pts} pts)!`,
@@ -599,24 +618,49 @@ class AstroBluffGame {
     );
 
     if (fam === 'Propulseur') {
-      if (!this.extraTurnUsed) {
-        this.extraTurnQueued = true;
-        this.extraTurnUsed = true;
+      // v0.8 : Largage express gratuit sur le Sas scellé (avec annonce) OU pioche 1 carte !
+      if (p.hand.length > 0) {
+        this.pending = { type: 'propulseur_dump', playerId: p.id, canDraw: this.deck.length > 0 };
+        return { ok: true };
+      }
+      if (this.deck.length > 0) {
+        const drawn = this.deck.pop();
+        p.hand.push(drawn);
         this.addLog(
-          `Effet Propulseur : ${p.name} rejouera un tour complet !`,
-          `Thruster effect: ${p.name} gets an extra turn!`,
+          `Effet Propulseur : main vide, ${p.name} pioche 1 carte.`,
+          `Thruster effect: empty hand, ${p.name} draws 1 card.`,
           'good'
         );
+        return { ok: true, privateEvents: { [p.id]: { kind: 'propulseur_draw', card: drawn } } };
       }
       return { ok: true };
     }
 
     if (fam === 'Sonde') {
-      const k = Math.min(3, this.deck.length);
-      if (k === 0) return { ok: true };
+      // v0.8 : Espionne secrètement le dessus du Sas scellé (si face cachée) + regarde top 2 pioche (ou 3 si sas vide)
+      const topS = this.sasSealed.length ? this.sasSealed[this.sasSealed.length - 1] : null;
+      const peekSealed = (topS && !topS.faceUp)
+        ? {
+            card: topS.card,
+            annLab: topS.annLab,
+            annByName: (topS.annBy !== null && topS.annBy !== undefined && this.players[topS.annBy]) ? this.players[topS.annBy].name : '',
+          }
+        : null;
+      const k = Math.min(peekSealed ? 2 : 3, this.deck.length);
+      if (k === 0) {
+        if (peekSealed) {
+          this.addLog(
+            `${p.name} espionne secrètement le dessus du Sas scellé (Sonde).`,
+            `${p.name} secretly spies on the top Sealed Airlock card (Probe).`,
+            'bluff'
+          );
+          return { ok: true, privateEvents: { [p.id]: { kind: 'sonde_peek', peekSealed } } };
+        }
+        return { ok: true };
+      }
       const drawn = [];
       for (let i = 0; i < k; i++) drawn.push(this.deck.pop());
-      this.pending = { type: 'sonde_pick', playerId: p.id, cards: drawn };
+      this.pending = { type: 'sonde_pick', playerId: p.id, cards: drawn, peekSealed };
       return { ok: true };
     }
 
@@ -627,6 +671,18 @@ class AstroBluffGame {
     }
 
     if (fam === 'Abordage') {
+      // v0.8 : Pirate l'annonce du dessus du Sas scellé (si face cachée) ! Sinon, vol aléatoire classique.
+      const topS = this.sasSealed.length ? this.sasSealed[this.sasSealed.length - 1] : null;
+      if (topS && !topS.faceUp) {
+        this.pending = {
+          type: 'abordage_hijack',
+          playerId: p.id,
+          card: topS.card,
+          oldAnnLab: topS.annLab,
+          oldAnnByName: (topS.annBy !== null && topS.annBy !== undefined && this.players[topS.annBy]) ? this.players[topS.annBy].name : '',
+        };
+        return { ok: true };
+      }
       const targets = this.players.filter(x => x.id !== p.id && x.hand.length > 0);
       if (!targets.length) return { ok: true };
       if (targets.length === 1) return this._executeAbordage(p, targets[0].id);
@@ -800,6 +856,56 @@ class AstroBluffGame {
         `${p.name} fouille le ${pend.which === 'open' ? 'Sas ouvert' : 'Sas scellé'} au Grappin et repêche 1 carte.`,
         `${p.name} searches the ${pend.which === 'open' ? 'Open' : 'Sealed'} Airlock with Grapple and retrieves 1 card.`,
         'good'
+      );
+      return { ok: true };
+    }
+
+    if (pend.type === 'propulseur_dump' && action.type === 'propulseur_dump') {
+      if (action.skip) {
+        this.pending = null;
+        if (this.deck.length > 0) {
+          const drawn = this.deck.pop();
+          p.hand.push(drawn);
+          this.addLog(
+            `Propulseur : ${p.name} préfère piocher 1 carte.`,
+            `Thruster: ${p.name} chooses to draw 1 card.`,
+            'good'
+          );
+          return { ok: true, privateEvents: { [p.id]: { kind: 'propulseur_draw', card: drawn } } };
+        }
+        return { ok: true };
+      }
+      if (!ANNOUNCE_LABS.includes(action.annLab)) return { ok: false, error: 'Annonce invalide.' };
+      const idx = p.hand.findIndex(c => c.id === Number(action.cardId));
+      if (idx < 0) return { ok: false, error: 'Carte introuvable dans votre main.' };
+      const [card] = p.hand.splice(idx, 1);
+      this.sealCard(card, action.annLab, p.id);
+      this.pending = null;
+      p.speech = `Propulseur — largue : « ${action.annLab} ! »`;
+      this.addLog(
+        `Propulseur : ${p.name} largue gratuitement 1 carte sur le Sas scellé en annonçant « ${action.annLab} » !`,
+        `Thruster: ${p.name} dumps 1 card for free onto the Sealed Airlock claiming "${FAM_EN[action.annLab]}"!`,
+        'bluff'
+      );
+      return { ok: true };
+    }
+
+    if (pend.type === 'abordage_hijack' && action.type === 'abordage_hijack') {
+      if (!ANNOUNCE_LABS.includes(action.annLab)) return { ok: false, error: 'Annonce invalide.' };
+      const topS = this.sasSealed.length ? this.sasSealed[this.sasSealed.length - 1] : null;
+      this.pending = null;
+      if (!topS || topS.faceUp) return { ok: true };
+      topS.annLab = action.annLab;
+      topS.annBy = p.id;
+      this.emitTelemetry('sealed_placed', {
+        isLie: action.annLab !== labOf(topS.card.fam),
+        isAvarie: topS.card.fam === 'Avarie',
+      });
+      p.speech = `Abordage ! « ${action.annLab} ! »`;
+      this.addLog(
+        `🏴‍☠️ Abordage : ${p.name} pirate l'annonce du Sas scellé → désormais « ${action.annLab} » par ${p.name} !`,
+        `🏴‍☠️ Boarding: ${p.name} hijacks the Sealed Airlock claim → now "${FAM_EN[action.annLab]}" by ${p.name}!`,
+        'bluff'
       );
       return { ok: true };
     }
@@ -1035,13 +1141,36 @@ class AstroBluffGame {
           }
           const pts = duoPoints(dk, pid, cmd);
           p.duos.push({ fam: dk, pts });
+          this.emitTelemetry('duo_played', { fam: dk });
           this.addLog(`${p.name} joue une paire de ${dk} (+${pts} pts) !`, `${p.name} plays a ${FAM_EN[dk]} Duo (+${pts} pts)!`, 'good');
           played = true;
 
           if (dk === 'Propulseur') {
-            if (!this.extraTurnUsed) { extra = true; this.extraTurnUsed = true; }
+            // v0.8 : Largage express gratuit d'une carte faible (ex. Avarie / Leurre) sur le Sas scellé, sinon pioche 1 carte
+            let worstIdx = -1, worstVal = Infinity;
+            p.hand.forEach((c, idx) => {
+              const v = aiCardVal(c.fam, p.hand.filter((_, j) => j !== idx), pid, cmd);
+              if (v < worstVal) { worstVal = v; worstIdx = idx; }
+            });
+            if (worstIdx >= 0 && worstVal <= 1.1) {
+              const [card] = p.hand.splice(worstIdx, 1);
+              const ann = (card.fam === 'Avarie' || card.fam === 'Leurre')
+                ? ['Colon', 'Habitat', 'Minerai', 'Terraformeur', 'Duo'][Math.floor(Math.random() * 5)]
+                : labOf(card.fam);
+              this.sealCard(card, ann, p.id);
+              p.speech = `Propulseur — largue : « ${ann} ! »`;
+              this.addLog(
+                `Propulseur : ${p.name} largue gratuitement 1 carte sur le Sas scellé en annonçant « ${ann} » !`,
+                `Thruster: ${p.name} dumps 1 card for free onto the Sealed Airlock claiming "${FAM_EN[ann]}"!`,
+                'bluff'
+              );
+            } else if (this.deck.length > 0) {
+              p.hand.push(this.deck.pop());
+              this.addLog(`Propulseur : ${p.name} pioche 1 carte.`, `Thruster: ${p.name} draws 1 card.`, 'good');
+            }
           } else if (dk === 'Sonde') {
-            const k = Math.min(3, this.deck.length);
+            const hasSealed = this.sasSealed.length > 0 && !this.sasSealed[this.sasSealed.length - 1].faceUp;
+            const k = Math.min(hasSealed ? 2 : 3, this.deck.length);
             if (k > 0) {
               const dr = [];
               for (let j = 0; j < k; j++) dr.push(this.deck.pop());
@@ -1049,6 +1178,9 @@ class AstroBluffGame {
               p.hand.push(dr.shift());
               dr.sort((x, y) => aiCardVal(x.fam, p.hand, pid, cmd) - aiCardVal(y.fam, p.hand, pid, cmd));
               for (const x of dr) this.deck.push(x);
+            }
+            if (hasSealed) {
+              this.addLog(`${p.name} espionne le Sas scellé et la pioche (Sonde).`, `${p.name} spies on the Sealed Airlock & deck (Probe).`, 'bluff');
             }
           } else if (dk === 'Grappin') {
             let best = null;
@@ -1068,12 +1200,31 @@ class AstroBluffGame {
               );
             }
           } else if (dk === 'Abordage') {
-            const tgts = this.players.filter(x => x.id !== p.id && x.hand.length > 0);
-            if (tgts.length) {
-              tgts.sort((a, b) => b.hand.length - a.hand.length);
-              const res = this._executeAbordage(p, tgts[0].id);
-              if (res.privateEvents && res.privateEvents[tgts[0].id]) {
-                privateEvents[tgts[0].id] = res.privateEvents[tgts[0].id];
+            const topS = this.sasSealed.length ? this.sasSealed[this.sasSealed.length - 1] : null;
+            if (topS && !topS.faceUp) {
+              const newAnn = (topS.card.fam === 'Avarie' || topS.card.fam === 'Leurre')
+                ? ['Colon', 'Habitat', 'Minerai', 'Terraformeur', 'Duo'][Math.floor(Math.random() * 5)]
+                : labOf(topS.card.fam);
+              topS.annLab = newAnn;
+              topS.annBy = p.id;
+              this.emitTelemetry('sealed_placed', {
+                isLie: newAnn !== labOf(topS.card.fam),
+                isAvarie: topS.card.fam === 'Avarie',
+              });
+              p.speech = `Abordage ! « ${newAnn} ! »`;
+              this.addLog(
+                `🏴‍☠️ Abordage : ${p.name} pirate l'annonce du Sas scellé → « ${newAnn} » par ${p.name} !`,
+                `🏴‍☠️ Boarding: ${p.name} hijacks the Sealed Airlock claim → "${FAM_EN[newAnn]}" by ${p.name}!`,
+                'bluff'
+              );
+            } else {
+              const tgts = this.players.filter(x => x.id !== p.id && x.hand.length > 0);
+              if (tgts.length) {
+                tgts.sort((a, b) => b.hand.length - a.hand.length);
+                const res = this._executeAbordage(p, tgts[0].id);
+                if (res.privateEvents && res.privateEvents[tgts[0].id]) {
+                  privateEvents[tgts[0].id] = res.privateEvents[tgts[0].id];
+                }
               }
             }
           } else if (dk === 'Contrebandier') {
@@ -1249,6 +1400,13 @@ class AstroBluffGame {
 
     const sortedWinners = [...this.players].sort((a, b) => b.cumul - a.cumul || b.landings - a.landings);
     const winner = sortedWinners[0];
+
+    this.emitTelemetry('round_end', {
+      planetId: this.planet.id,
+      reason,
+      orbitWon: reason === 'orbite' ? strictlyBest(callerId) : null,
+      np: this.np,
+    });
 
     this.lastRoundSummary = {
       round: this.round,

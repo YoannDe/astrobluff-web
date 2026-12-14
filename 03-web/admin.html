@@ -176,7 +176,7 @@
   <!-- LOGIN VIEW -->
   <div id="login-view" class="login-card">
     <div style="display:flex;gap:8px;align-items:center;">
-      <span class="pill pill-gold">ASTROBLUFF v0.7</span>
+      <span class="pill pill-gold">ASTROBLUFF v0.8</span>
       <span class="pill pill-cyan">ADMINISTRATION</span>
     </div>
     <h1>Console d'Administration</h1>
@@ -221,6 +221,7 @@
       <button id="tab-extensions" class="tab-btn"        onclick="switchTab('extensions')">🧩 Extensions</button>
       <button id="tab-rooms"      class="tab-btn"        onclick="switchTab('rooms')">🛰️ Salons en direct</button>
       <button id="tab-waitlist"   class="tab-btn"        onclick="switchTab('waitlist')">📬 Précommandes (<span id="tab-wl-cnt">0</span>)</button>
+      <button id="tab-telemetry"  class="tab-btn"        onclick="switchTab('telemetry')">📈 Playtest</button>
     </div>
 
     <!-- TAB 1: DASHBOARD -->
@@ -486,6 +487,58 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB 7: PLAYTEST TELEMETRY -->
+    <section id="sec-telemetry" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-lbl">Manches jouées</div>
+          <div id="tel-rounds" class="kpi-val">0</div>
+          <div id="tel-ends" class="kpi-sub">Pose 0 · Orbite 0 · Pioche 0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Taux de mensonge (Sas)</div>
+          <div id="tel-lie-rate" class="kpi-val">—</div>
+          <div id="tel-sealed-sub" class="kpi-sub">0 cartes scellées</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Contrôles réussis</div>
+          <div id="tel-ctrl-rate" class="kpi-val">—</div>
+          <div id="tel-ctrl-sub" class="kpi-sub">0 contrôles</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Paris &amp; Pièges</div>
+          <div id="tel-bets" class="kpi-val">0</div>
+          <div id="tel-traps-sub" class="kpi-sub">0 piège réussi</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Dernière orbite</div>
+          <div id="tel-orbit-rate" class="kpi-val">—</div>
+          <div id="tel-orbit-sub" class="kpi-sub">0 / 0 réussie</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>⚡ Duos joués (v0.8 Bluff)</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="exportTelemetryJSON()" class="btn-sm btn-cyan">⬇ Exporter JSON</button>
+            <button onclick="resetTelemetry()" class="btn-sm btn-red">Réinitialiser</button>
+          </div>
+        </h2>
+        <div id="tel-duos-grid" class="grid-3"></div>
+      </div>
+
+      <div class="card">
+        <h2>🪐 Statistiques par Planète</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Planète</th><th>Manches</th><th>Dernière orbite</th><th>Réussite Orbite</th><th>Pioche vide</th></tr></thead>
+            <tbody id="tel-planets-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -583,7 +636,7 @@ function showApp() {
 }
 
 function switchTab(name) {
-  for (const t of ['dashboard', 'access', 'licenses', 'extensions', 'rooms', 'waitlist']) {
+  for (const t of ['dashboard', 'access', 'licenses', 'extensions', 'rooms', 'waitlist', 'telemetry']) {
     document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
     document.getElementById(`sec-${t}`).classList.toggle('hidden', t !== name);
   }
@@ -597,6 +650,7 @@ async function refreshOverview(silent = false) {
     renderRooms();
     renderLicensesTable();
     renderWaitlistTable();
+    renderTelemetry();
     if (firstLoad || !silent) {
       populateAccessForm();
       renderExtensionPolicies();
@@ -998,6 +1052,72 @@ function exportWaitlistCSV() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `astrobluff-precommandes-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+}
+
+// ---- PLAYTEST TELEMETRY ----
+function renderTelemetry() {
+  const t = (DATA && DATA.telemetry) || {};
+  const rounds = t.rounds || 0;
+  document.getElementById('tel-rounds').textContent = rounds;
+  document.getElementById('tel-ends').textContent = `Pose ${t.poseEnds || 0} · Orbite ${t.orbitEnds || 0} · Pioche ${t.deckEnds || 0}`;
+
+  const sealed = t.sealedPlaced || 0;
+  document.getElementById('tel-lie-rate').textContent = sealed ? `${Math.round((t.liesPlaced || 0) / sealed * 100)} %` : '—';
+  document.getElementById('tel-sealed-sub').textContent = `${sealed} scellées (${t.liesPlaced || 0} mensonges · ${t.truthsPlaced || 0} vérités)`;
+
+  const ctrls = t.contests || 0;
+  document.getElementById('tel-ctrl-rate').textContent = ctrls ? `${Math.round((t.contestsFalse || 0) / ctrls * 100)} %` : '—';
+  document.getElementById('tel-ctrl-sub').textContent = `${ctrls} contrôles (${t.contestsFalse || 0} faux · ${t.contestsTrue || 0} vrais · ${t.contestsDecoy || 0} leurres)`;
+
+  document.getElementById('tel-bets').textContent = t.blindBets || 0;
+  document.getElementById('tel-traps-sub').textContent = `${t.traps || 0} piège${(t.traps || 0) > 1 ? 's' : ''} réussi${(t.traps || 0) > 1 ? 's' : ''}`;
+
+  const orb = t.orbitEnds || 0;
+  document.getElementById('tel-orbit-rate').textContent = orb ? `${Math.round((t.orbitWins || 0) / orb * 100)} %` : '—';
+  document.getElementById('tel-orbit-sub').textContent = `${t.orbitWins || 0} / ${orb} réussie${orb > 1 ? 's' : ''}`;
+
+  const duos = t.duos || {};
+  const duoLabels = [
+    ['Propulseur', '🚀 Propulseur (Largage)'],
+    ['Sonde', '📡 Sonde (Espion Sas)'],
+    ['Grappin', '🪝 Grappin (Fouille)'],
+    ['Abordage', '🏴‍☠️ Abordage (Piratage)'],
+    ['Contrebandier', '⚡ Contrebandier (E2)'],
+  ];
+  document.getElementById('tel-duos-grid').innerHTML = duoLabels.map(([k, lbl]) => `
+    <div class="kpi" style="background:var(--panel2);">
+      <div class="kpi-lbl">${lbl}</div>
+      <div class="kpi-val" style="font-size:22px;">${duos[k] || 0}</div>
+    </div>`).join('');
+
+  const planets = Object.entries(t.byPlanet || {}).sort((a, b) => (b[1].rounds || 0) - (a[1].rounds || 0));
+  document.getElementById('tel-planets-tbody').innerHTML = planets.length
+    ? planets.map(([pid, s]) => `
+        <tr>
+          <td style="font-weight:700;color:var(--gold);">${esc(pid)}</td>
+          <td class="mono">${s.rounds || 0}</td>
+          <td class="mono">${s.orbitEnds || 0}</td>
+          <td class="mono">${s.orbitEnds ? Math.round((s.orbitWins || 0) / s.orbitEnds * 100) + ' %' : '—'}</td>
+          <td class="mono">${s.deckEnds || 0}</td>
+        </tr>`).join('')
+    : `<tr><td colspan="5" style="color:var(--muted);">Aucune manche multijoueur enregistrée pour le moment.</td></tr>`;
+}
+
+async function resetTelemetry() {
+  if (!confirm('Réinitialiser tous les compteurs de télémétrie playtest ?')) return;
+  try {
+    await api('POST', '/api/admin/telemetry/reset');
+    toast('Télémétrie playtest réinitialisée.');
+    await refreshOverview(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+function exportTelemetryJSON() {
+  const blob = new Blob([JSON.stringify(DATA.telemetry || {}, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `astrobluff-playtest-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
 }
 
