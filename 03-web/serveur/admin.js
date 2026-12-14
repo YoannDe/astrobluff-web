@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 // ============================================================================
-// ASTROBLUFF v0.7 — MODULE D'ADMINISTRATION (AUTH, ACCÈS, LICENCES, EXTENSIONS)
+// ASTROBLUFF v0.8 — MODULE D'ADMINISTRATION (AUTH, ACCÈS, LICENCES, EXTENSIONS)
 // ============================================================================
 
 const KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -73,8 +73,20 @@ function validateLicenseSignature(rawKey) {
   return { valid: true, key: clean, pack, id, packs: PACK_TO_EXTS[pack] };
 }
 
+// Compteurs d'actions : la racine ne compte que les joueurs HUMAINS (bots exclus),
+// les actions des bots sont rangées à part dans `bots` pour ne pas fausser le taux de mensonge.
+function defaultActionCounters() {
+  return {
+    sealedPlaced: 0, liesPlaced: 0, truthsPlaced: 0, avarieSealed: 0,
+    contests: 0, contestsFalse: 0, contestsTrue: 0, contestsDecoy: 0,
+    blindBets: 0, traps: 0,
+    duos: { Propulseur: 0, Sonde: 0, Grappin: 0, Abordage: 0, Contrebandier: 0 },
+  };
+}
+
 function defaultTelemetry() {
   return {
+    schema: 2,
     startedAt: new Date().toISOString(),
     rounds: 0,
     sealedPlaced: 0,
@@ -93,6 +105,10 @@ function defaultTelemetry() {
     deckEnds: 0,
     duos: { Propulseur: 0, Sonde: 0, Grappin: 0, Abordage: 0, Contrebandier: 0 },
     byPlanet: {},
+    roundsAllBots: 0,
+    bots: defaultActionCounters(),
+    // Parties terminées par nombre de joueurs : victoires par siège (J1 = 1er joueur de la manche 1).
+    games: {},
   };
 }
 
@@ -161,6 +177,8 @@ class AdminManager {
             ...(raw.telemetry || {}),
             duos: { ...defaultTelemetry().duos, ...((raw.telemetry && raw.telemetry.duos) || {}) },
             byPlanet: (raw.telemetry && raw.telemetry.byPlanet && typeof raw.telemetry.byPlanet === 'object') ? raw.telemetry.byPlanet : {},
+            bots: { ...defaultActionCounters(), ...((raw.telemetry && raw.telemetry.bots) || {}) },
+            games: (raw.telemetry && raw.telemetry.games && typeof raw.telemetry.games === 'object') ? raw.telemetry.games : {},
           },
           audit: Array.isArray(raw.audit) ? raw.audit : [],
         };
@@ -540,6 +558,32 @@ class AdminManager {
   // ---- TÉLÉMÉTRIE PLAYTEST ANONYMISÉE ----
   recordTelemetry(kind, data = {}) {
     const t = this.store.telemetry || (this.store.telemetry = defaultTelemetry());
+    if (!t.bots) t.bots = defaultActionCounters();
+    if (!t.games) t.games = {};
+    // Les actions d'un bot vont dans t.bots : la racine reste 100 % humaine.
+    if (data.isBot && kind !== 'round_end' && kind !== 'game_end') {
+      const b = t.bots;
+      if (kind === 'sealed_placed') { b.sealedPlaced++; if (data.isLie) b.liesPlaced++; else b.truthsPlaced++; if (data.isAvarie) b.avarieSealed++; }
+      else if (kind === 'contest') { b.contests++; if (data.outcome === 'false') b.contestsFalse++; else if (data.outcome === 'true') b.contestsTrue++; else if (data.outcome === 'decoy') b.contestsDecoy++; }
+      else if (kind === 'blind_bet') { b.blindBets++; if (data.isTrap) b.traps++; }
+      else if (kind === 'duo_played' && data.fam) b.duos[data.fam] = (b.duos[data.fam] || 0) + 1;
+      return;
+    }
+    if (kind === 'game_end') {
+      const key = String(data.np || 0);
+      const g = t.games[key] || (t.games[key] = { games: 0, seatWins: [], gamesAllHuman: 0, seatWinsAllHuman: [], botWins: 0 });
+      const seat = Math.max(0, Math.min(5, Number(data.winnerSeat) || 0));
+      g.games++;
+      g.seatWins[seat] = (g.seatWins[seat] || 0) + 1;
+      if (data.winnerIsBot) g.botWins++;
+      if (Number(data.humans) === Number(data.np)) {
+        g.gamesAllHuman++;
+        g.seatWinsAllHuman[seat] = (g.seatWinsAllHuman[seat] || 0) + 1;
+      }
+      this._saveStore();
+      return;
+    }
+    if (kind === 'round_end' && Number(data.humans) === 0) { t.roundsAllBots = (t.roundsAllBots || 0) + 1; return; }
     if (kind === 'sealed_placed') {
       t.sealedPlaced++;
       if (data.isLie) t.liesPlaced++;

@@ -497,7 +497,7 @@
         <h1>ASTROBLUFF</h1>
         <span id="hud-round" class="pill pill-gold">Round 1</span>
         <span id="hud-target" class="pill">Target: 46 pts</span>
-        <span id="hud-seuil" class="pill pill-teal">Guaranteed Threshold: 11 pts</span>
+        <span id="hud-seuil" class="pill pill-teal">Threshold: 11 Safe Points</span>
         <span id="hud-exts" class="pill pill-cyan hidden"></span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -579,7 +579,7 @@
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
           <span id="phase-msg" class="phase-msg">Your turn: choose an action</span>
           <span id="you-cumul" class="pill">Total: 0</span>
-          <span id="you-guar" class="pill pill-teal">Guaranteed: 0</span>
+          <span id="you-guar" class="pill pill-teal">Safe Points: 0</span>
           <span id="you-bluff" class="pill pill-gold">Bluff: 0</span>
           <span id="you-colony" class="pill hidden" style="border-color:var(--gold);color:var(--gold);">★ Colony +2</span>
           <span id="you-cmd" class="cmd-pill hidden"></span>
@@ -611,7 +611,12 @@
   <div id="modal" class="modal"></div>
 </div>
 
+<script src="../regles.js"></script>
 <script>
+// Source de vérité unique : regles.json (chargé via ../regles.js → window.ASTRO_REGLES).
+const REGLES = window.ASTRO_REGLES;
+const RS = REGLES.scoring;
+const RB = REGLES.bluff;
 // ============================================================================
 // GAME DATA & MODULAR EXPANSIONS REGISTRY (ENGLISH EDITION)
 // ============================================================================
@@ -646,14 +651,8 @@ const FLAVOR = {
   Smuggler: ['Stealth Freighter','Hidden Hold','Orbital Runner','Black Shuttle'],
 };
 
-const DECK_DEF = [
-  ['Colonist',8],['Habitat',7],['Ore',9],['Terraformer',6],['Malfunction',8],
-  ['Thruster',4],['Probe',6],['Grapple',6],['Boarding',4]
-];
-const CONVOI_EXTRA_CARDS = [
-  ['Colonist',3],['Habitat',3],['Ore',3],['Terraformer',2],['Malfunction',3],
-  ['Thruster',2],['Probe',2],['Grapple',1],['Boarding',1]
-];
+const DECK_DEF = Object.entries(REGLES.deckBase).map(([f, n]) => [REGLES.famEn[f], n]);
+const CONVOI_EXTRA_CARDS = Object.entries(REGLES.deckConvoyExtra).map(([f, n]) => [REGLES.famEn[f], n]);
 
 const PLANETS = [
   { id: 'aurora',   name: 'AURORA IV',      biome: 'Temperate World',   rule: 'Standard rules with no modifier.' },
@@ -675,6 +674,16 @@ const PLANETS_EXT1 = [
   { id: 'fantome',  ext: 'secteurs', name: 'GHOST STATION',  biome: 'Derelict Zone ★',    rule: 'No Terraformer majority; with 2+ Terraformers in hand, each scores 3 pts!' },
   { id: 'cristal',  ext: 'secteurs', name: 'CRYSTAL BELT',   biome: 'Dense Ring ★',       rule: 'Complete Colony bonus = +5 pts, but landing threshold increases by +1.' },
 ];
+
+// Textes de règle des planètes : toujours ceux de regles.json.
+(() => {
+  const alias = { aurora: 'aurore', redash: 'cendre', veil: 'voile', rift: 'fosse', ark: 'arche' };
+  const all = [...REGLES.planetsBase, ...REGLES.planetsExt1];
+  for (const p of [...PLANETS, ...PLANETS_EXT1]) {
+    const r = all.find(x => x.id === (alias[p.id] || p.id));
+    if (r) p.rule = r.ruleEn;
+  }
+})();
 
 const MISSIONS_EXT1 = [
   { id: 'm_colon', name: 'Pioneer',     desc: 'Hold ≥ 2 Colonists in hand',           pts: 3, check: p => p.hand.filter(c => c.fam === 'Colonist').length >= 2 },
@@ -948,7 +957,7 @@ function initLobby() { loadLicenses(); checkUrlUnlock(); refreshLobbyExtensions(
 function setOpt(key, val) { opts[key] = val; document.querySelectorAll(`#opt-${key} button`).forEach(b => b.classList.toggle('active', String(b.dataset.v) === String(val))); }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function labOf(fam) { return DUOS.includes(fam) ? 'Duo' : fam; }
-function getPrimePari(pid) { return (pid === 'veil' || pid === 'eclipse') ? 3 : 2; }
+function getPrimePari(pid) { return (pid === 'veil' || pid === 'eclipse') ? RB.blindBetBonusVoileOrEclipse : RB.blindBetBonus; }
 function addBluff(p, delta) { const m = (G && G.planet && G.planet.id === 'miroir') ? 2 : 1; const ap = delta * m; p.bluff += ap; return ap; }
 
 function makeDeck() {
@@ -956,7 +965,7 @@ function makeDeck() {
   const counts = {};
   for (const [fam, cnt] of DECK_DEF) counts[fam] = cnt;
   if (extOn('convoi') && G && G.np >= 5) for (const [fam, ex] of CONVOI_EXTRA_CARDS) counts[fam] = (counts[fam] || 0) + ex;
-  if (extOn('contrebande')) { counts.Decoy = 4; counts.Smuggler = 4; }
+  if (extOn('contrebande')) { for (const [f, n] of Object.entries(REGLES.deckContrebandeExtra)) counts[REGLES.famEn[f]] = n; }
   for (const [fam, cnt] of Object.entries(counts)) {
     for (let i = 0; i < cnt; i++) d.push({ id: uid++, fam, flavor: FLAVOR[fam][i % FLAVOR[fam].length], num: `${i+1}/${cnt}` });
   }
@@ -964,7 +973,7 @@ function makeDeck() {
 }
 
 function duoPoints(fam, planetId, cmdId = null) {
-  let pts = planetId === 'marche' ? 4 : 3;
+  let pts = planetId === 'marche' ? RS.duoPointsMarche : RS.duoPointsBase;
   if (cmdId === 'vex') pts += 1;
   return pts;
 }
@@ -978,25 +987,26 @@ function handBaseScore(hand, planetId, cmdId = null) {
   const c = {};
   for (const x of hand) c[x.fam] = (c[x.fam] || 0) + 1;
   const nCol = c.Colonist || 0, nHab = c.Habitat || 0, nOre = c.Ore || 0, nTer = c.Terraformer || 0, nMal = c.Malfunction || 0;
-  const habMin = (planetId === 'thalassa' || cmdId === 'lyra') ? 2 : 3;
-  const pCol = planetId === 'gravite' ? (nCol * 2) : (nCol * (nCol - 1) / 2);
-  const pHab = nHab >= habMin ? nHab * 2 : 0;
-  const pOreBase = (planetId === 'kepler' && nOre >= 3) ? nOre * 2 : nOre;
+  const habMin = (planetId === 'thalassa' || cmdId === 'lyra') ? RS.habitatMinThalassa : RS.habitatMin;
+  const pCol = planetId === 'gravite' ? (nCol * RS.gravityColonPointsEach) : (RS.colonScale[nCol] ?? (nCol * (nCol - 1) / 2));
+  const pHab = nHab >= habMin ? nHab * RS.habitatPointsEach : 0;
+  const pOreBase = (planetId === 'kepler' && nOre >= RS.mineraiKeplerMin) ? nOre * RS.mineraiKeplerPointsEach : nOre * RS.mineraiPointsEach;
   const pOre = pOreBase + (cmdId === 'soren' && nOre >= 2 ? 2 : 0);
-  const pTerBase = (planetId === 'fantome' && nTer >= 2) ? (nTer * 3) : nTer;
-  const pMal = (planetId === 'rift' && nMal >= 3) ? (nMal * 3) : (planetId === 'marche' ? (nMal * -3) : (nMal * -2));
-  const colBase = planetId === 'cristal' ? 5 : (planetId === 'ark' ? 4 : 2);
+  const pTerBase = (planetId === 'fantome' && nTer >= RS.terraformeurFantomeMin) ? (nTer * RS.terraformeurFantomePointsEach) : nTer * RS.terraformeurPointsEach;
+  const pMal = (planetId === 'rift' && nMal >= RS.avarieFosseMin) ? (nMal * RS.avarieFossePointsEach) : (planetId === 'marche' ? (nMal * RS.avarieMarchePointsEach) : (nMal * RS.avariePointsEach));
+  const colBase = planetId === 'cristal' ? RS.colonyBonusCristal : (planetId === 'ark' ? RS.colonyBonusArche : RS.colonyBonus);
   const pColony = hasColony(hand, cmdId) ? colBase : 0;
   return { total: pCol + pHab + pOre + pTerBase + pMal + pColony, pCol, pHab, pOre, pTerBase, pMal, pColony };
 }
 
 function getThreshold(np, planetId) {
-  const base = { 2: 11, 3: 10, 4: 9, 5: 8, 6: 8 }[np] || 9;
-  if (planetId === 'hyperion') return base - 1;
-  if (planetId === 'cristal') return base + 1;
+  const base = (REGLES.playersConfig[String(np)] || REGLES.playersConfig['4']).threshold;
+  if (planetId === 'hyperion') return base + RS.thresholdDeltaHyperion;
+  if (planetId === 'cristal') return base + RS.thresholdDeltaCristal;
   return base;
 }
-function getTarget(np) { return { 2: 46, 3: 38, 4: 32, 5: 28, 6: 26 }[np] || 32; }
+function getTarget(np) { return (REGLES.playersConfig[String(np)] || REGLES.playersConfig['4']).target; }
+function getRound1Comp(np, seat) { return ((REGLES.playersConfig[String(np)] || {}).round1Comp || [])[seat] || 0; }
 function playerGuaranteed(p) { return handBaseScore(p.hand, G.planet.id, p.commander).total + p.duos.reduce((a, b) => a + b.pts, 0) + p.bluff; }
 
 function startGame() {
@@ -1052,21 +1062,19 @@ function startRound() {
   for (let i = 0; i < G.players.length; i++) {
     const p = G.players[i];
     p.hand = []; p.duos = [];
-    p.bluff = (G.round === 1 && G.np >= 3) ? (p.id >= 4 ? 2 : (p.id >= 2 ? 1 : 0)) : 0;
+    p.bluff = G.round === 1 ? getRound1Comp(G.np, p.id) : 0;
     p.speech = '';
     p.mission = extOn('secteurs') ? misPool[i % misPool.length] : null;
   }
   G.cur = G.starter; G.phase = 'action';
   G.contestedThisTurn = false; G.blockedSealedThisTurn = false;
-  G.extraTurnUsed = false; G.extraTurnQueued = false;
   G.inOrbit = false; G.orbitCaller = null; G.orbitQueue = [];
 
   addLog(`— Round ${G.round} on ${G.planet.name} (${G.planet.rule}) —`, 'good');
   if (extOn('secteurs') && G.players[0].mission) addLog(`★ Secret Mission: ${G.players[0].mission.name} (${G.players[0].mission.desc} → +${G.players[0].mission.pts} pts).`, 'bluff');
-  if (G.round === 1 && G.np >= 3) {
-    const p1 = G.players.slice(2, 4).map(p => p.name).join(', ');
-    const p2 = G.players.slice(4).map(p => p.name).join(', ');
-    addLog(p2 ? `Round 1 seat balance: ${p1} (+1 Bluff) · ${p2} (+2 Bluff).` : `Round 1 seat balance: ${p1} start(s) with +1 Bluff.`, 'bluff');
+  if (G.round === 1) {
+    const comp = G.players.filter(p => p.bluff > 0).map(p => `${p.name} (+${p.bluff} Bluff)`).join(' · ');
+    if (comp) addLog(`Round 1 seat balance: ${comp}.`, 'bluff');
   }
   addLog(`${G.players[G.cur].name} starts the round.`, '');
   render();
@@ -1145,7 +1153,7 @@ function render() {
   const th = getThreshold(G.np, G.planet.id);
   document.getElementById('hud-round').textContent = `Round ${G.round}`;
   document.getElementById('hud-target').textContent = `Target: ${G.target} pts`;
-  document.getElementById('hud-seuil').textContent = `Guaranteed Threshold: ${th} pts`;
+  document.getElementById('hud-seuil').textContent = `Threshold: ${th} Safe Points`;
   const extsHud = document.getElementById('hud-exts');
   if (extsHud) {
     if (G.activeExts && G.activeExts.length) {
@@ -1262,7 +1270,7 @@ function render() {
   dock.classList.toggle('your-turn', G.cur === 0 && (G.phase === 'action' || G.phase === 'post'));
 
   document.getElementById('you-cumul').textContent = `Total: ${you.cumul}`;
-  document.getElementById('you-guar').textContent = `Guaranteed: ${guar} / ${th}`;
+  document.getElementById('you-guar').textContent = `Safe Points: ${guar} / ${th}`;
   document.getElementById('you-bluff').textContent = `Bluff: ${you.bluff >= 0 ? '+' + you.bluff : you.bluff}`;
   const colBadge = document.getElementById('you-colony');
   if (hasColony(you.hand)) {
@@ -1313,15 +1321,13 @@ function render() {
       }
     }
     if (G.planet.id === 'orion' && you.hand.filter(c => DUOS.includes(c.fam)).length >= 2) {
-      db.innerHTML += `<button onclick="humanPlayScrapDuo()" class="btn btn-sm" style="background:#3a4756;color:#fff;border-color:var(--cyan);">Scrap Duo (+2 pts)</button>`;
+      db.innerHTML += `<button onclick="humanPlayScrapDuo()" class="btn btn-sm" style="background:#3a4756;color:#fff;border-color:var(--cyan);">Scrap Duo (+${RS.duoSalvageOrionPoints} pts)</button>`;
     }
     if (!G.inOrbit && guar >= th) {
       db.innerHTML += `<button onclick="humanLand('touchdown')" class="btn btn-teal btn-sm">"Touchdown!"</button>`;
       db.innerHTML += `<button onclick="humanLand('orbit')" class="btn btn-primary btn-sm">"Final Orbit!"</button>`;
     }
-    db.innerHTML += G.extraTurnQueued
-      ? `<button onclick="humanEndTurn()" class="btn btn-cyan btn-sm">Take Extra Turn (Thruster) →</button>`
-      : `<button onclick="humanEndTurn()" class="btn btn-sm">End Turn →</button>`;
+    db.innerHTML += `<button onclick="humanEndTurn()" class="btn btn-sm">End Turn →</button>`;
   }
 
   document.getElementById('you-hand').innerHTML = you.hand.length
@@ -1347,8 +1353,8 @@ function humanContest() {
   const you = G.players[0], poser = G.players[annBy];
 
   if (top.card.fam === 'Decoy') {
-    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
-    const gain = addBluff(poser, 3);
+    const pen = addBluff(you, you.commander === 'kael' ? RB.inspectTruthInspectorKael : RB.decoyInspectInspector);
+    const gain = addBluff(poser, RB.decoyInspectPoser);
     G.blockedSealedThisTurn = true;
     addLog(`⚡ DECOY TRIGGERED! Inspecting "${annLab}" hit a Decoy: You ${pen}, ${poser.name} +${gain}. Card locked this turn.`, 'alert');
     showModal(`
@@ -1363,8 +1369,8 @@ function humanContest() {
 
   const truth = annLab === labOf(top.card.fam);
   if (truth) {
-    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
-    const gain = addBluff(poser, 2); // v0.8: unified ±2 scale on Sealed Airlock!
+    const pen = addBluff(you, you.commander === 'kael' ? RB.inspectTruthInspectorKael : RB.inspectTruthInspector);
+    const gain = addBluff(poser, RB.inspectTruthPoser);
     G.blockedSealedThisTurn = true;
     addLog(`INSPECT! "${annLab}" was TRUE (${top.card.fam}): You ${pen}, ${poser.name} +${gain}. Card locked this turn.`, 'alert');
     showModal(`
@@ -1376,8 +1382,8 @@ function humanContest() {
       <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue Turn</button>
     `);
   } else {
-    const gain = addBluff(you, 2);
-    const pen = addBluff(poser, -2);
+    const gain = addBluff(you, RB.inspectLieInspector);
+    const pen = addBluff(poser, RB.inspectLiePoser);
     addLog(`INSPECT! "${annLab}" was FALSE (it was ${top.card.fam}): You +${gain}, ${poser.name} ${pen}!`, 'good');
     showModal(`
       <h3>"Inspect!" — Bluff Caught!</h3>
@@ -1410,7 +1416,7 @@ function humanTakeSealed() {
   if (!item.faceUp) {
     const isTrap = gotPrime && item.card.fam === 'Malfunction' && item.annLab !== 'Malfunction';
     let trapGain = 0;
-    if (isTrap) { const poser = G.players[item.annBy]; trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2); }
+    if (isTrap) { const poser = G.players[item.annBy]; trapGain = addBluff(poser, poser.commander === 'nova' ? RB.trapRewardNova : RB.trapRewardPoser); }
     const annTxt = item.annLab ? ` (claimed "${item.annLab}")` : '';
     addLog(`You take a Blind Bet on the Sealed Airlock${annTxt}${gotPrime ? `: +${prime} Bluff` : ''} and find ${item.card.fam}${isTrap ? ` — TRAP! ${G.players[item.annBy].name} scores +${trapGain} Bluff!` : '!'}`, item.card.fam === 'Malfunction' ? 'alert' : 'bluff');
     showModal(`
@@ -1488,8 +1494,8 @@ function humanPlayScrapDuo() {
   if (duos.length < 2) return;
   const d1 = duos[0], d2 = duos.find(c => c.id !== d1.id && c.fam !== d1.fam) || duos[1];
   you.hand = you.hand.filter(c => c.id !== d1.id && c.id !== d2.id);
-  you.duos.push({ fam: d1.fam, pts: 2 });
-  addLog(`Orion's Wreck: you play a Scrap Duo (${d1.fam} + ${d2.fam}) for +2 pts!`, 'good');
+  you.duos.push({ fam: d1.fam, pts: RS.duoSalvageOrionPoints });
+  addLog(`Orion's Wreck: you play a Scrap Duo (${d1.fam} + ${d2.fam}) for +${RS.duoSalvageOrionPoints} pts!`, 'good');
   render();
 }
 
@@ -1516,7 +1522,7 @@ function humanPlayDuo(fam) {
     if (k === 0) {
       if (peekSealed) {
         addLog(`📡 Probe: you secretly spy on the top Sealed Airlock card.`, 'bluff');
-        showModal(`<h3>📡 Probe — Sealed Airlock Intel!</h3><p>${peekSealed.annLab ? `Claimed <strong>"${peekSealed.annLab}"</strong> by ${G.players[peekSealed.annBy].name} — actual card:` : 'Top face-down Sealed Airlock card:'}</p><div class="modal-cards">${renderCardHTML(peekSealed.card)}</div><button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>`);
+        showModal(`<h3>📡 Probe — Sealed Spy!</h3><p>${peekSealed.annLab ? `Claimed <strong>"${peekSealed.annLab}"</strong> by ${G.players[peekSealed.annBy].name} — actual card:` : 'Top face-down Sealed Airlock card:'}</p><div class="modal-cards">${renderCardHTML(peekSealed.card)}</div><button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continue</button>`);
       } else { addLog(`Probe: Deck & Airlock empty (+${pts} pts kept).`); render(); }
       return;
     }
@@ -1639,7 +1645,7 @@ function pickProbe(i) {
   G.players[0].hand.push(picked);
   if (probeCards.length <= 1) {
     if (probeCards.length === 1) G.deck.push(probeCards[0]);
-    addLog(`Probe: you take 1 card from the top 3 of the Deck.`);
+    addLog(`Probe: you take 1 card from the top of the Deck.`);
     closeModal(); render();
   } else {
     showModal(`
@@ -1719,24 +1725,15 @@ function humanLand(kind) {
     G.orbitCaller = 0;
     G.orbitQueue = [];
     for (let k = 1; k < G.np; k++) G.orbitQueue.push((0 + k) % G.np);
-    G.extraTurnQueued = false;
     addLog(`You call "FINAL ORBIT!" Every opponent gets 1 last turn.`, 'bluff');
     advanceTurn();
   }
 }
 
 function humanEndTurn() {
-  if (!G.inOrbit && G.deck.length < 2 && !G.extraTurnQueued) {
+  if (!G.inOrbit && G.deck.length < 2) {
     addLog(`Deck depleted (< 2 cards): round ends immediately.`, 'alert');
     resolveRound('deck', null);
-    return;
-  }
-  if (G.extraTurnQueued && (G.inOrbit || G.deck.length >= 2)) {
-    G.extraTurnQueued = false;
-    G.phase = 'action';
-    G.contestedThisTurn = false;
-    G.blockedSealedThisTurn = false;
-    render();
     return;
   }
   advanceTurn();
@@ -1745,8 +1742,6 @@ function humanEndTurn() {
 function advanceTurn() {
   G.contestedThisTurn = false;
   G.blockedSealedThisTurn = false;
-  G.extraTurnUsed = false;
-  G.extraTurnQueued = false;
 
   if (!G.inOrbit && G.deck.length < 2) {
     addLog(`Deck depleted (< 2 cards): round ends immediately.`, 'alert');
@@ -1838,19 +1833,19 @@ function runAITurn() {
       topS.annLab = null; topS.annBy = null;
       const poser = G.players[annBy];
       if (topS.card.fam === 'Decoy') {
-        const pen = addBluff(p, cmd === 'kael' ? -1 : -2), gain = addBluff(poser, 3);
+        const pen = addBluff(p, cmd === 'kael' ? RB.inspectTruthInspectorKael : RB.decoyInspectInspector), gain = addBluff(poser, RB.decoyInspectPoser);
         G.blockedSealedThisTurn = true;
         p.speech = `⚡ DECOY! (${pen} Bluff)`;
         addLog(`${p.name} inspects "${annLab}": ⚡ DECOY TRIGGERED! ${p.name} ${pen}, ${poser.name} +${gain}.`, 'alert');
       } else {
         const truth = annLab === labOf(topS.card.fam);
         if (truth) {
-          const pen = addBluff(p, cmd === 'kael' ? -1 : -2), gain = addBluff(poser, 2); // v0.8: ±2 scale
+          const pen = addBluff(p, cmd === 'kael' ? RB.inspectTruthInspectorKael : RB.inspectTruthInspector), gain = addBluff(poser, RB.inspectTruthPoser);
           G.blockedSealedThisTurn = true;
           p.speech = `"Inspect!" Wrong (${pen})`;
           addLog(`${p.name} calls "Inspect!" on "${annLab}": TRUE (${topS.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`, 'bluff');
         } else {
-          const gain = addBluff(p, 2), pen = addBluff(poser, -2);
+          const gain = addBluff(p, RB.inspectLieInspector), pen = addBluff(poser, RB.inspectLiePoser);
           p.speech = `"Inspect!" Lie caught (+${gain})!`;
           addLog(`${p.name} calls "Inspect!" on "${annLab}": FALSE (${topS.card.fam}) → ${p.name} +${gain}, ${poser.name} ${pen}!`, 'alert');
         }
@@ -1892,7 +1887,7 @@ function runAITurn() {
     const prime = gotP ? addBluff(p, basePrime) : 0;
     const isTrap = gotP && it.card.fam === 'Malfunction' && it.annLab !== 'Malfunction';
     let trapGain = 0;
-    if (isTrap) { const poser = G.players[it.annBy]; trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2); }
+    if (isTrap) { const poser = G.players[it.annBy]; trapGain = addBluff(poser, poser.commander === 'nova' ? RB.trapRewardNova : RB.trapRewardPoser); }
     p.hand.push(it.card);
     p.speech = isTrap ? `"TRAP!" (${G.players[it.annBy].name} +${trapGain} Bluff)` : (gotP ? `Blind Bet (+${prime} Bluff)!` : `Claims face-down card.`);
     addLog(`${p.name} claims blindly from the Sealed Airlock${gotP ? ` (+${prime} Bluff)` : ''}${isTrap ? ` — TRAP! ${G.players[it.annBy].name} scores +${trapGain} Bluff!` : ''}.`, isTrap ? 'alert' : 'bluff');
@@ -1925,7 +1920,7 @@ function runAITurn() {
     }
   }
 
-  let extra = false, played = true;
+  let played = true;
   while (played) {
     played = false;
     const cnt = {};
@@ -1999,7 +1994,7 @@ function runAITurn() {
 
   if (!G.inOrbit) {
     const guar = playerGuaranteed(p);
-    if (guar >= th && !(extra && guar < th + 3 && G.deck.length >= 2)) {
+    if (guar >= th) {
       if (guar >= th + 3 && Math.random() < 0.62) {
         G.inOrbit = true; G.orbitCaller = p.id; G.orbitQueue = [];
         for (let k = 1; k < G.np; k++) G.orbitQueue.push((p.id + k) % G.np);
@@ -2012,7 +2007,6 @@ function runAITurn() {
     }
   }
   if (!G.inOrbit && G.deck.length < 2) { addLog(`Deck depleted (< 2 cards): round ends.`, 'alert'); resolveRound('deck', null); return; }
-  if (extra && (G.inOrbit || G.deck.length >= 2)) { p.speech = `Takes an extra turn (Thruster)!`; G.contestedThisTurn = false; G.blockedSealedThisTurn = false; render(); scheduleAI(); return; }
   advanceTurn();
 }
 
@@ -2037,8 +2031,8 @@ function resolveRound(reason, callerId) {
 
   const terCounts = G.players.map(p => p.hand.filter(c => c.fam === 'Terraformer').length);
   const mxTer = Math.max(...terCounts);
-  const terWinIdx = (pid !== 'fantome' && mxTer >= 2 && terCounts.filter(x => x === mxTer).length === 1) ? terCounts.indexOf(mxTer) : -1;
-  const terBonusVal = pid === 'redash' ? 6 : 4;
+  const terWinIdx = (pid !== 'fantome' && mxTer >= RS.terraformeurMajorityMin && terCounts.filter(x => x === mxTer).length === 1) ? terCounts.indexOf(mxTer) : -1;
+  const terBonusVal = pid === 'redash' ? RS.terraformeurMajorityBonusCendre : RS.terraformeurMajorityBonus;
 
   const details = G.players.map(p => {
     const hb = handBaseScore(p.hand, pid, p.commander);
@@ -2056,19 +2050,19 @@ function resolveRound(reason, callerId) {
   let banner = '';
   if (reason === 'touchdown') {
     if (strictlyBest(callerId)) {
-      details[callerId].finalScoreCol += 1; details[callerId].note = 'Touchdown (+1)'; G.players[callerId].landings++;
+      details[callerId].finalScoreCol += RS.poseBonusSoloFirst; details[callerId].note = 'Touchdown (+1)'; G.players[callerId].landings++;
       banner = `${G.players[callerId].name} touched down strictly in 1st and earns +1 point!`;
     } else { details[callerId].note = 'Touchdown (not solo 1st)'; banner = `${G.players[callerId].name} called Touchdown, but did not finish strictly in 1st.`; }
   } else if (reason === 'orbit') {
     if (strictlyBest(callerId)) {
-      details[callerId].finalScoreCol += 2; details[callerId].note = 'Final Orbit WON (+2)!'; G.players[callerId].landings++;
+      details[callerId].finalScoreCol += RS.orbitBonusSoloFirst; details[callerId].note = 'Final Orbit WON (+2)!'; G.players[callerId].landings++;
       for (const d of details) if (d.p.id !== callerId) { d.finalScoreCol = d.duoPts; d.note = 'Hand lost (Duos+Bluff)'; }
       banner = `Final Orbit SUCCEEDED for ${G.players[callerId].name} (+2 pts)! Opponents keep only Duos + Bluff.`;
     } else {
       details[callerId].finalScoreCol = details[callerId].duoPts; details[callerId].note = 'Final Orbit LOST!';
       banner = `Final Orbit FAILED for ${G.players[callerId].name}! They keep only Duos + Bluff.`;
     }
-  } else banner = `Deck depleted: everyone scores their full total (no landing bonus).`;
+  } else banner = `Deck depleted: everyone scores their Full Score (no landing bonus).`;
 
   for (const d of details) { d.roundTotal = d.finalScoreCol + d.p.bluff; d.p.cumul += d.roundTotal; }
   const gameOver = G.players.some(p => p.cumul >= G.target);
@@ -2142,7 +2136,7 @@ function openRulesDetailed(tab = 'tour') {
           <li><strong>Deck (58 play cards)</strong> in the center, between the <strong>Open Airlock</strong> (starts with 1 face-up card) and the <strong>Sealed Airlock</strong> (starts empty).</li>
           <li><strong>Planet Cards (9 separate cards):</strong> reveal 1 at the start of each round; its modifier applies for the entire round.</li>
           <li><strong>No starting hands:</strong> cards in hand stay secret; only played Duo pairs sit face-up in front of you.</li>
-          <li><strong>Starting player &amp; seat balance:</strong> youngest starts Round 1 (at 3p, P3 starts with <strong>+1 Bluff</strong>; at 4p, P3 &amp; P4 start with <strong>+1 Bluff</strong>). In later rounds, the lowest cumulative score starts.</li>
+          <li><strong>Starting player &amp; seat balance:</strong> youngest starts Round 1 (starting Bluff tokens: at 3p <strong>P3 +1</strong>; at 4p <strong>P3 +1 and P4 +2</strong>). In later rounds, the lowest cumulative score starts.</li>
         </ul>
       </div>
       <div class="rules-box">
@@ -2157,7 +2151,7 @@ function openRulesDetailed(tab = 'tour') {
             </ul>
           </li>
           <li><strong>2. Play Duo Pairs (optional, as many as you like):</strong> play 2 identical cards face-up in front of you (+3 permanent pts, or +4 on some Planets) and resolve the effect immediately.</li>
-          <li><strong>3. End of Turn:</strong> if your <strong>guaranteed total</strong> reaches the threshold (11 / 10 / 9), you may call <strong>"Touchdown!"</strong> or <strong>"Final Orbit!"</strong>. Otherwise, if fewer than 2 cards remain in the Deck (and no Thruster extra turn is queued), the round ends immediately.</li>
+          <li><strong>3. End of Turn:</strong> if your <strong>Safe Points</strong> reach the threshold (11 / 10 / 9), you may call <strong>"Touchdown!"</strong> or <strong>"Final Orbit!"</strong>. Otherwise, if fewer than 2 cards remain in the Deck, the round ends immediately.</li>
         </ul>
       </div>`;
   } else if (tab === 'bluff') {
@@ -2234,14 +2228,14 @@ function openRulesDetailed(tab = 'tour') {
         <h4>Safe Points vs Hidden Bonuses</h4>
         <ul>
           <li><strong>Safe Points required to end a round:</strong> <strong>11 pts</strong> (2p) · <strong>10 pts</strong> (3p) · <strong>9 pts</strong> (4p) <em>(−1 on Hyperion, checked when called)</em>.</li>
-          <li><strong>Safe Points</strong> = Hand (sets + Complete Colony − Malfunctions + Terraformers at 1 pt each) + Played Duos + Bluff column — <strong>excluding hidden bonuses (Terraformer majority / Secret Mission)</strong>.</li>
-          <li><strong>Full Total</strong> (at reveal) = Safe Points + hidden bonuses.</li>
+          <li><strong>Safe Points</strong> = Hand (sets + Complete Colony − Malfunctions + Terraformers at 1 pt each) + Played Duos + Bluff tokens — <strong>without Hidden Bonuses (Terraformer majority / Secret Mission)</strong>.</li>
+          <li><strong>Full Score</strong> (at reveal) = Safe Points + Hidden Bonuses.</li>
         </ul>
       </div>
       <div class="rules-box">
         <h4>"Touchdown!" vs "Final Orbit!" &amp; Winning the Game</h4>
         <ul>
-          <li><strong>"Touchdown!":</strong> immediate reveal. Everyone scores their full total. The caller earns <strong>+1</strong> if they have <em>strictly</em> the highest full total.</li>
+          <li><strong>"Touchdown!":</strong> immediate reveal. Everyone scores their Full Score. The caller earns <strong>+1</strong> if they have <em>strictly</em> the highest Full Score.</li>
           <li><strong>"Final Orbit!":</strong> every other player gets <strong>1 final turn</strong> (cannot end the round). If the caller remains <em>strictly</em> 1st, they score full <strong>+2 pts</strong> and opponents keep only <strong>Duos + Bluff</strong>. Otherwise (including ties), it flips: the caller keeps only <strong>Duos + Bluff</strong> and opponents score full!</li>
           <li><strong>Game Target (cumulative Score + Bluff):</strong> <strong>46 pts</strong> (2p) · <strong>38 pts</strong> (3p) · <strong>32 pts</strong> (4p), ~4–5 rounds. Tiebreaker: most successful round landings.</li>
         </ul>

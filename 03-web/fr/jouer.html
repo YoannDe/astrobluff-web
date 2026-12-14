@@ -733,7 +733,12 @@
   <div id="modal" class="modal"></div>
 </div>
 
+<script src="../regles.js"></script>
 <script>
+// Source de vérité unique : regles.json (chargé via ../regles.js → window.ASTRO_REGLES).
+const REGLES = window.ASTRO_REGLES;
+const RS = REGLES.scoring;
+const RB = REGLES.bluff;
 // ============================================================================
 // DONNÉES DU JEU & REGISTRE DES EXTENSIONS MODULAIRES
 // ============================================================================
@@ -769,14 +774,8 @@ const FLAVOR = {
   Contrebandier: ['Cargo discret','Soute cachée','Passeur orbital','Navette noire'],
 };
 
-const DECK_DEF = [
-  ['Colon',8],['Habitat',7],['Minerai',9],['Terraformeur',6],['Avarie',8],
-  ['Propulseur',4],['Sonde',6],['Grappin',6],['Abordage',4]
-];
-const CONVOI_EXTRA_CARDS = [
-  ['Colon',3],['Habitat',3],['Minerai',3],['Terraformeur',2],['Avarie',3],
-  ['Propulseur',2],['Sonde',2],['Grappin',1],['Abordage',1]
-];
+const DECK_DEF = Object.entries(REGLES.deckBase);
+const CONVOI_EXTRA_CARDS = Object.entries(REGLES.deckConvoyExtra);
 
 const PLANETS = [
   { id: 'aurore',   name: 'AURORE IV',       biome: 'Monde tempéré',      rule: 'Règles standard sans modificateur.' },
@@ -787,7 +786,7 @@ const PLANETS = [
   { id: 'orion',    name: "ÉPAVE D'ORION",   biome: 'Cimetière orbital',  rule: '2 Duos différents = paire à 2 pts (sans effet). Paires identiques : 3 pts + effet.' },
   { id: 'fosse',    name: 'FOSSE SOLAIRE',   biome: 'Tempête magnétique', rule: '3 Avaries ou plus en main s\'inversent et valent +3 pts chacune (au lieu de −2) !' },
   { id: 'arche',    name: 'ARCHE NOUVELLE',  biome: 'Terre promise',      rule: 'Bonus Colonie autonome = +4 points.' },
-  { id: 'hyperion', name: 'HYPERION',        biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil garanti −1.' },
+  { id: 'hyperion', name: 'HYPERION',        biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil −1.' },
 ];
 
 // Extension 1 : Secteurs Inconnus (6 Planètes + 6 Missions secrètes)
@@ -797,8 +796,18 @@ const PLANETS_EXT1 = [
   { id: 'gravite',  ext: 'secteurs', name: 'GRAVITÉ ZÉRO',       biome: 'Orbite libre ★',    rule: 'Chaque Colon vaut 2 points fixes (au lieu du barème progressif).' },
   { id: 'miroir',   ext: 'secteurs', name: 'PLANÈTE MIROIR',     biome: 'Champ quantique ★', rule: 'Tous les gains et pertes de Bluff sont DOUBLÉS (×2) cette manche !' },
   { id: 'fantome',  ext: 'secteurs', name: 'STATION FANTÔME',    biome: 'Zone abandonnée ★', rule: 'Pas de majorité Terraformeurs ; dès 2 Terraformeurs en main, chacun vaut 3 pts !' },
-  { id: 'cristal',  ext: 'secteurs', name: 'CEINTURE DE CRISTAL',biome: 'Anneau dense ★',    rule: 'Bonus Colonie autonome = +5 points, mais le seuil garanti augmente de +1.' },
+  { id: 'cristal',  ext: 'secteurs', name: 'CEINTURE DE CRISTAL',biome: 'Anneau dense ★',    rule: 'Bonus Colonie autonome = +5 points, mais le seuil augmente de +1.' },
 ];
+
+// Textes de règle des planètes : toujours ceux de regles.json.
+(() => {
+  const alias = {};
+  const all = [...REGLES.planetsBase, ...REGLES.planetsExt1];
+  for (const p of [...PLANETS, ...PLANETS_EXT1]) {
+    const r = all.find(x => x.id === (alias[p.id] || p.id));
+    if (r) p.rule = r.ruleFr;
+  }
+})();
 
 const MISSIONS_EXT1 = [
   { id: 'm_colon', name: 'Pionnier',     desc: 'Avoir ≥ 2 Colons en main',               pts: 3, check: p => p.hand.filter(c => c.fam === 'Colon').length >= 2 },
@@ -1214,7 +1223,7 @@ function shuffle(a) {
 function labOf(fam) { return DUOS.includes(fam) ? 'Duo' : fam; }
 
 function getPrimePari(planetId) {
-  return (planetId === 'voile' || planetId === 'eclipse') ? 3 : 2;
+  return (planetId === 'voile' || planetId === 'eclipse') ? RB.blindBetBonusVoileOrEclipse : RB.blindBetBonus;
 }
 
 function addBluff(player, delta) {
@@ -1233,8 +1242,7 @@ function makeDeck() {
     for (const [fam, extra] of CONVOI_EXTRA_CARDS) counts[fam] = (counts[fam] || 0) + extra;
   }
   if (extOn('contrebande')) {
-    counts.Leurre = 4;
-    counts.Contrebandier = 4;
+    Object.assign(counts, REGLES.deckContrebandeExtra);
   }
   for (const [fam, cnt] of Object.entries(counts)) {
     for (let i = 0; i < cnt; i++) {
@@ -1246,7 +1254,7 @@ function makeDeck() {
 }
 
 function duoPoints(fam, planetId, cmdId = null) {
-  let pts = planetId === 'marche' ? 4 : 3;
+  let pts = planetId === 'marche' ? RS.duoPointsMarche : RS.duoPointsBase;
   if (cmdId === 'vex') pts += 1;
   return pts;
 }
@@ -1265,26 +1273,27 @@ function handBaseScore(hand, planetId, cmdId = null) {
   const nMin = c.Minerai || 0;
   const nTer = c.Terraformeur || 0;
   const nAv  = c.Avarie || 0;
-  const habMin = (planetId === 'thalassa' || cmdId === 'lyra') ? 2 : 3;
-  const pCol = planetId === 'gravite' ? (nCol * 2) : (nCol * (nCol - 1) / 2);
-  const pHab = nHab >= habMin ? nHab * 2 : 0;
-  const pMinBase = (planetId === 'kepler' && nMin >= 3) ? nMin * 2 : nMin;
+  const habMin = (planetId === 'thalassa' || cmdId === 'lyra') ? RS.habitatMinThalassa : RS.habitatMin;
+  const pCol = planetId === 'gravite' ? (nCol * RS.gravityColonPointsEach) : (RS.colonScale[nCol] ?? (nCol * (nCol - 1) / 2));
+  const pHab = nHab >= habMin ? nHab * RS.habitatPointsEach : 0;
+  const pMinBase = (planetId === 'kepler' && nMin >= RS.mineraiKeplerMin) ? nMin * RS.mineraiKeplerPointsEach : nMin * RS.mineraiPointsEach;
   const pMin = pMinBase + (cmdId === 'soren' && nMin >= 2 ? 2 : 0);
-  const pTerBase = (planetId === 'fantome' && nTer >= 2) ? (nTer * 3) : nTer;
-  const pAv  = (planetId === 'fosse' && nAv >= 3) ? (nAv * 3) : (planetId === 'marche' ? (nAv * -3) : (nAv * -2));
-  const colBase = planetId === 'cristal' ? 5 : (planetId === 'arche' ? 4 : 2);
+  const pTerBase = (planetId === 'fantome' && nTer >= RS.terraformeurFantomeMin) ? (nTer * RS.terraformeurFantomePointsEach) : nTer * RS.terraformeurPointsEach;
+  const pAv  = (planetId === 'fosse' && nAv >= RS.avarieFosseMin) ? (nAv * RS.avarieFossePointsEach) : (planetId === 'marche' ? (nAv * RS.avarieMarchePointsEach) : (nAv * RS.avariePointsEach));
+  const colBase = planetId === 'cristal' ? RS.colonyBonusCristal : (planetId === 'arche' ? RS.colonyBonusArche : RS.colonyBonus);
   const pColony = hasColony(hand, cmdId) ? colBase : 0;
   return { total: pCol + pHab + pMin + pTerBase + pAv + pColony, pCol, pHab, pMin, pTerBase, pAv, pColony };
 }
 
 function getThreshold(np, planetId) {
-  const base = { 2: 11, 3: 10, 4: 9, 5: 8, 6: 8 }[np] || 9;
-  if (planetId === 'hyperion') return base - 1;
-  if (planetId === 'cristal')  return base + 1;
+  const base = (REGLES.playersConfig[String(np)] || REGLES.playersConfig['4']).threshold;
+  if (planetId === 'hyperion') return base + RS.thresholdDeltaHyperion;
+  if (planetId === 'cristal') return base + RS.thresholdDeltaCristal;
   return base;
 }
 
-function getTarget(np) { return { 2: 46, 3: 38, 4: 32, 5: 28, 6: 26 }[np] || 32; }
+function getTarget(np) { return (REGLES.playersConfig[String(np)] || REGLES.playersConfig['4']).target; }
+function getRound1Comp(np, seat) { return ((REGLES.playersConfig[String(np)] || {}).round1Comp || [])[seat] || 0; }
 
 function playerGuaranteed(p) {
   const h = handBaseScore(p.hand, G.planet.id, p.commander).total;
@@ -1377,7 +1386,7 @@ function startRound() {
     const p = G.players[i];
     p.hand = [];
     p.duos = [];
-    p.bluff = (G.round === 1 && G.np >= 3) ? (p.id >= 4 ? 2 : (p.id >= 2 ? 1 : 0)) : 0;
+    p.bluff = G.round === 1 ? getRound1Comp(G.np, p.id) : 0;
     p.speech = '';
     p.mission = extOn('secteurs') ? missionsPool[i % missionsPool.length] : null;
   }
@@ -1385,8 +1394,6 @@ function startRound() {
   G.phase = 'action'; // 'action' | 'post' | 'round_over' | 'game_over'
   G.contestedThisTurn = false;
   G.blockedSealedThisTurn = false;
-  G.extraTurnUsed = false;
-  G.extraTurnQueued = false;
   G.inOrbit = false;
   G.orbitCaller = null;
   G.orbitQueue = [];
@@ -1395,12 +1402,9 @@ function startRound() {
   if (extOn('secteurs') && G.players[0].mission) {
     addLog(`★ Mission secrète : ${G.players[0].mission.name} (${G.players[0].mission.desc} → +${G.players[0].mission.pts} pts).`, 'bluff');
   }
-  if (G.round === 1 && G.np >= 3) {
-    const p1 = G.players.slice(2, 4).map(p => p.name).join(', ');
-    const p2 = G.players.slice(4).map(p => p.name).join(', ');
-    addLog(p2
-      ? `Compensation manche 1 : ${p1} (+1 Bluff) · ${p2} (+2 Bluff).`
-      : `Compensation manche 1 : ${p1} commence(nt) avec +1 en Bluff.`, 'bluff');
+  if (G.round === 1) {
+    const comp = G.players.filter(p => p.bluff > 0).map(p => `${p.name} (+${p.bluff} Bluff)`).join(' · ');
+    if (comp) addLog(`Compensation manche 1 : ${comp}.`, 'bluff');
   }
   addLog(`${G.players[G.cur].name} commence la manche.`, '');
   render();
@@ -1472,7 +1476,7 @@ function render() {
   const th = getThreshold(G.np, G.planet.id);
   document.getElementById('hud-round').textContent = `Manche ${G.round}`;
   document.getElementById('hud-target').textContent = `Objectif : ${G.target} pts`;
-  document.getElementById('hud-seuil').textContent = `Seuil garanti : ${th} pts`;
+  document.getElementById('hud-seuil').textContent = `Seuil : ${th} Points sûrs`;
 
   const extsHud = document.getElementById('hud-exts');
   if (extsHud) {
@@ -1592,7 +1596,7 @@ function render() {
   dock.classList.toggle('your-turn', G.cur === 0 && (G.phase === 'action' || G.phase === 'post'));
 
   document.getElementById('you-cumul').textContent = `Cumul : ${you.cumul}`;
-  document.getElementById('you-guar').textContent = `Total garanti : ${guar} / ${th}`;
+  document.getElementById('you-guar').textContent = `Points sûrs : ${guar} / ${th}`;
   document.getElementById('you-bluff').textContent = `Bluff : ${you.bluff >= 0 ? '+' + you.bluff : you.bluff}`;
   const colBadge = document.getElementById('you-colony');
   if (hasColony(you.hand)) {
@@ -1669,18 +1673,14 @@ function render() {
     if (G.planet.id === 'orion') {
       const availDuos = you.hand.filter(c => DUOS.includes(c.fam));
       if (availDuos.length >= 2) {
-        db.innerHTML += `<button onclick="humanPlayScrapDuo()" class="btn btn-sm" style="background:#3a4756;color:#fff;border-color:var(--cyan);">Duo de récup' (+2 pts)</button>`;
+        db.innerHTML += `<button onclick="humanPlayScrapDuo()" class="btn btn-sm" style="background:#3a4756;color:#fff;border-color:var(--cyan);">Duo de récup' (+${RS.duoSalvageOrionPoints} pts)</button>`;
       }
     }
     if (!G.inOrbit && guar >= th) {
       db.innerHTML += `<button onclick="humanLand('pose')" class="btn btn-teal btn-sm">« Je me pose ! »</button>`;
       db.innerHTML += `<button onclick="humanLand('orbite')" class="btn btn-primary btn-sm">« Dernière orbite ! »</button>`;
     }
-    if (G.extraTurnQueued) {
-      db.innerHTML += `<button onclick="humanEndTurn()" class="btn btn-cyan btn-sm">Rejouer (Propulseur) →</button>`;
-    } else {
-      db.innerHTML += `<button onclick="humanEndTurn()" class="btn btn-sm">Fin du tour →</button>`;
-    }
+    db.innerHTML += `<button onclick="humanEndTurn()" class="btn btn-sm">Fin du tour →</button>`;
   }
 
   // Render hand cards
@@ -1716,8 +1716,8 @@ function humanContest() {
 
   // Extension 2 : Leurre déclenché par Contrôle !
   if (top.card.fam === 'Leurre') {
-    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
-    const gain = addBluff(poser, 3);
+    const pen = addBluff(you, you.commander === 'kael' ? RB.inspectTruthInspectorKael : RB.decoyInspectInspector);
+    const gain = addBluff(poser, RB.decoyInspectPoser);
     G.blockedSealedThisTurn = true;
     addLog(`⚡ LEURRE ACTIVÉ ! Votre Contrôle sur « ${annLab} » tombe dans le piège : Vous ${pen}, ${poser.name} +${gain}. Carte bloquée ce tour.`, 'alert');
     showModal(`
@@ -1734,8 +1734,8 @@ function humanContest() {
 
   const vrai = annLab === labOf(top.card.fam);
   if (vrai) {
-    const pen = addBluff(you, you.commander === 'kael' ? -1 : -2);
-    const gain = addBluff(poser, 2); // v0.8 : barème unique ±2 au Sas scellé !
+    const pen = addBluff(you, you.commander === 'kael' ? RB.inspectTruthInspectorKael : RB.inspectTruthInspector);
+    const gain = addBluff(poser, RB.inspectTruthPoser);
     G.blockedSealedThisTurn = true;
     addLog(`CONTRÔLE ! « ${annLab} » était VRAI (${top.card.fam}) : Vous ${pen}, ${poser.name} +${gain}. Carte bloquée ce tour.`, 'alert');
     showModal(`
@@ -1747,8 +1747,8 @@ function humanContest() {
       <button onclick="closeModal(); render();" class="btn btn-primary" style="width:100%;">Continuer mon tour</button>
     `);
   } else {
-    const gain = addBluff(you, 2);
-    const pen = addBluff(poser, -2);
+    const gain = addBluff(you, RB.inspectLieInspector);
+    const pen = addBluff(poser, RB.inspectLiePoser);
     addLog(`CONTRÔLE ! « ${annLab} » était FAUX (c'était ${top.card.fam}) : Vous +${gain}, ${poser.name} ${pen} !`, 'good');
     showModal(`
       <h3>« Contrôle ! » — Mensonge démasqué !</h3>
@@ -1783,7 +1783,7 @@ function humanTakeSealed() {
     let trapGain = 0;
     if (isTrap) {
       const poser = G.players[item.annBy];
-      trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2);
+      trapGain = addBluff(poser, poser.commander === 'nova' ? RB.trapRewardNova : RB.trapRewardPoser);
     }
     const annTxt = item.annLab ? ` (annoncée « ${item.annLab} »)` : '';
     addLog(`Vous pariez sur le Sas scellé${annTxt}${gotPrime ? ` : +${prime} en Bluff` : ''} et découvrez ${item.card.fam}${isTrap ? ` — PIÈGE ! ${G.players[item.annBy].name} marque +${trapGain} Bluff !` : ' !'}`, item.card.fam === 'Avarie' ? 'alert' : 'bluff');
@@ -1907,8 +1907,8 @@ function humanPlayScrapDuo() {
   if (duos.length < 2) return;
   const d1 = duos[0], d2 = duos.find(c => c.id !== d1.id && c.fam !== d1.fam) || duos[1];
   you.hand = you.hand.filter(c => c.id !== d1.id && c.id !== d2.id);
-  you.duos.push({ fam: d1.fam, pts: 2 });
-  addLog(`Épave d'Orion : vous posez un Duo de récup' (${d1.fam} + ${d2.fam}) pour +2 pts !`, 'good');
+  you.duos.push({ fam: d1.fam, pts: RS.duoSalvageOrionPoints });
+  addLog(`Épave d'Orion : vous posez un Duo de récup' (${d1.fam} + ${d2.fam}) pour +${RS.duoSalvageOrionPoints} pts !`, 'good');
   render();
 }
 
@@ -2149,7 +2149,7 @@ function pickSonde(i) {
   G.players[0].hand.push(picked);
   if (sondeCards.length <= 1) {
     if (sondeCards.length === 1) G.deck.push(sondeCards[0]);
-    addLog(`Sonde : vous prenez 1 carte dans le top 3 de la pioche.`);
+    addLog(`Sonde : vous prenez 1 carte sur le dessus de la pioche.`);
     closeModal(); render();
   } else {
     showModal(`
@@ -2229,24 +2229,15 @@ function humanLand(kind) {
     G.orbitCaller = 0;
     G.orbitQueue = [];
     for (let k = 1; k < G.np; k++) G.orbitQueue.push((0 + k) % G.np);
-    G.extraTurnQueued = false;
     addLog(`Vous lancez la « DERNIÈRE ORBITE ! » Chaque adversaire joue un dernier tour.`, 'bluff');
     advanceTurn();
   }
 }
 
 function humanEndTurn() {
-  if (!G.inOrbit && G.deck.length < 2 && !G.extraTurnQueued) {
+  if (!G.inOrbit && G.deck.length < 2) {
     addLog(`Pioche épuisée (< 2 cartes) : fin immédiate de la manche.`, 'alert');
     resolveRound('deck', null);
-    return;
-  }
-  if (G.extraTurnQueued && (G.inOrbit || G.deck.length >= 2)) {
-    G.extraTurnQueued = false;
-    G.phase = 'action';
-    G.contestedThisTurn = false;
-    G.blockedSealedThisTurn = false;
-    render();
     return;
   }
   advanceTurn();
@@ -2255,8 +2246,6 @@ function humanEndTurn() {
 function advanceTurn() {
   G.contestedThisTurn = false;
   G.blockedSealedThisTurn = false;
-  G.extraTurnUsed = false;
-  G.extraTurnQueued = false;
 
   if (!G.inOrbit && G.deck.length < 2) {
     addLog(`Pioche épuisée (< 2 cartes) : fin immédiate de la manche.`, 'alert');
@@ -2359,22 +2348,22 @@ function runAITurn() {
       topS.annBy = null;
       const poser = G.players[annBy];
       if (topS.card.fam === 'Leurre') {
-        const pen = addBluff(p, cmd === 'kael' ? -1 : -2);
-        const gain = addBluff(poser, 3);
+        const pen = addBluff(p, cmd === 'kael' ? RB.inspectTruthInspectorKael : RB.decoyInspectInspector);
+        const gain = addBluff(poser, RB.decoyInspectPoser);
         G.blockedSealedThisTurn = true;
         p.speech = `⚡ LEURRE ! (${pen} Bluff)`;
         addLog(`${p.name} contrôle « ${annLab} » : ⚡ LEURRE ACTIVÉ ! ${p.name} ${pen}, ${poser.name} +${gain}.`, 'alert');
       } else {
         const vrai = annLab === labOf(topS.card.fam);
         if (vrai) {
-          const pen = addBluff(p, cmd === 'kael' ? -1 : -2);
-          const gain = addBluff(poser, 2); // v0.8 : barème unique ±2
+          const pen = addBluff(p, cmd === 'kael' ? RB.inspectTruthInspectorKael : RB.inspectTruthInspector);
+          const gain = addBluff(poser, RB.inspectTruthPoser);
           G.blockedSealedThisTurn = true;
           p.speech = `« Contrôle ! » Raté (${pen})`;
           addLog(`${p.name} crie « Contrôle ! » sur « ${annLab} » : VRAI (${topS.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`, 'bluff');
         } else {
-          const gain = addBluff(p, 2);
-          const pen = addBluff(poser, -2);
+          const gain = addBluff(p, RB.inspectLieInspector);
+          const pen = addBluff(poser, RB.inspectLiePoser);
           p.speech = `« Contrôle ! » Mensonge démasqué (+${gain}) !`;
           addLog(`${p.name} crie « Contrôle ! » sur « ${annLab} » : FAUX (${topS.card.fam}) → ${p.name} +${gain}, ${poser.name} ${pen} !`, 'alert');
         }
@@ -2435,7 +2424,7 @@ function runAITurn() {
     let trapGain = 0;
     if (isTrap) {
       const poser = G.players[it.annBy];
-      trapGain = addBluff(poser, poser.commander === 'nova' ? 3 : 2);
+      trapGain = addBluff(poser, poser.commander === 'nova' ? RB.trapRewardNova : RB.trapRewardPoser);
     }
     p.hand.push(it.card);
     p.speech = isTrap ? `« PIÈGE ! » (${G.players[it.annBy].name} +${trapGain} Bluff)` : (gotP ? `Parie sur le Sas scellé (+${prime} Bluff) !` : `Prend la carte cachée du Sas scellé.`);
@@ -2484,7 +2473,6 @@ function runAITurn() {
   }
 
   // 2. Jouer des Duos
-  let extra = false;
   let played = true;
   while (played) {
     played = false;
@@ -2595,7 +2583,7 @@ function runAITurn() {
   // 3. Fin de tour IA : se poser ou Dernière orbite
   if (!G.inOrbit) {
     const guar = playerGuaranteed(p);
-    if (guar >= th && !(extra && guar < th + 3 && G.deck.length >= 2)) {
+    if (guar >= th) {
       if (guar >= th + 3 && Math.random() < 0.62) {
         G.inOrbit = true;
         G.orbitCaller = p.id;
@@ -2620,14 +2608,6 @@ function runAITurn() {
     return;
   }
 
-  if (extra && (G.inOrbit || G.deck.length >= 2)) {
-    p.speech = `Rejoue grâce au Propulseur !`;
-    G.contestedThisTurn = false;
-    G.blockedSealedThisTurn = false;
-    render();
-    scheduleAI();
-    return;
-  }
 
   advanceTurn();
 }
@@ -2662,8 +2642,8 @@ function resolveRound(reason, callerId) {
   // Bonus majorité stricte des Terraformeurs (désactivé sur Station Fantôme)
   const terCounts = G.players.map(p => p.hand.filter(c => c.fam === 'Terraformeur').length);
   const mxTer = Math.max(...terCounts);
-  const terWinIdx = (pid !== 'fantome' && mxTer >= 2 && terCounts.filter(x => x === mxTer).length === 1) ? terCounts.indexOf(mxTer) : -1;
-  const terBonusVal = pid === 'cendre' ? 6 : 4;
+  const terWinIdx = (pid !== 'fantome' && mxTer >= RS.terraformeurMajorityMin && terCounts.filter(x => x === mxTer).length === 1) ? terCounts.indexOf(mxTer) : -1;
+  const terBonusVal = pid === 'cendre' ? RS.terraformeurMajorityBonusCendre : RS.terraformeurMajorityBonus;
 
   const details = G.players.map(p => {
     const hb = handBaseScore(p.hand, pid, p.commander);
@@ -2681,7 +2661,7 @@ function resolveRound(reason, callerId) {
   let banner = '';
   if (reason === 'pose') {
     if (strictlyBest(callerId)) {
-      details[callerId].finalScoreCol += 1;
+      details[callerId].finalScoreCol += RS.poseBonusSoloFirst;
       details[callerId].note = 'Je me pose (+1)';
       G.players[callerId].landings++;
       banner = `${G.players[callerId].name} s'est posé en tête et gagne +1 point !`;
@@ -2691,7 +2671,7 @@ function resolveRound(reason, callerId) {
     }
   } else if (reason === 'orbite') {
     if (strictlyBest(callerId)) {
-      details[callerId].finalScoreCol += 2;
+      details[callerId].finalScoreCol += RS.orbitBonusSoloFirst;
       details[callerId].note = 'Orbite GAGNÉE (+2) !';
       G.players[callerId].landings++;
       for (const d of details) {
@@ -2707,7 +2687,7 @@ function resolveRound(reason, callerId) {
       banner = `Dernière orbite RATÉE par ${G.players[callerId].name} ! Il ne garde que ses Duos + Bluff.`;
     }
   } else {
-    banner = `Pioche épuisée : tout le monde marque son total complet (sans bonus de fermeture).`;
+    banner = `Pioche épuisée : tout le monde marque son score complet (sans bonus de fermeture).`;
   }
 
   for (const d of details) {
@@ -2799,7 +2779,7 @@ function openRulesDetailed(tab = 'tour') {
           <li><strong>Pioche (58 cartes)</strong> au centre, entre le <strong>Sas ouvert</strong> (1 carte face visible au départ) et le <strong>Sas scellé</strong> (vide au départ).</li>
           <li><strong>Carte Planète (9 cartes à part) :</strong> on en révèle 1 au début de chaque manche ; son effet s'applique à toute la manche.</li>
           <li><strong>Aucune main de départ :</strong> les cartes en main restent secrètes ; seules les paires de Duos posées devant soi sont visibles.</li>
-          <li><strong>Premier joueur &amp; compensation :</strong> le plus jeune commence en manche 1 (à 3j+, les joueurs 3 à N démarrent à <strong>+1 Bluff</strong>). Aux manches suivantes, le plus bas cumul commence.</li>
+          <li><strong>Premier joueur &amp; compensation :</strong> le plus jeune commence en manche 1 (jetons Bluff de départ : à 3j, <strong>J3 +1</strong> ; à 4j, <strong>J3 +1 et J4 +2</strong> ; à 5–6j, J3–J4 +1 et J5–J6 +2). Aux manches suivantes, le plus bas cumul commence.</li>
         </ul>
       </div>
       <div class="rules-box">
@@ -2814,7 +2794,7 @@ function openRulesDetailed(tab = 'tour') {
             </ul>
           </li>
           <li><strong>2. Jouer des Duos (facultatif, autant que voulu) :</strong> posez 2 cartes identiques devant vous (+3 pts définitifs, ou +4 selon la planète/commandant) et appliquez l'effet aussitôt.</li>
-          <li><strong>3. Fin de tour :</strong> si votre <strong>total garanti</strong> atteint le seuil (11 / 10 / 9 / 8), vous pouvez annoncer <strong>« Je me pose »</strong> ou <strong>« Dernière orbite »</strong>. Sinon, s'il reste moins de 2 cartes dans la pioche (et sans tour sup.), la manche s'arrête.</li>
+          <li><strong>3. Fin de tour :</strong> si vos <strong>Points sûrs</strong> atteignent le seuil (11 / 10 / 9 / 8), vous pouvez annoncer <strong>« Je me pose »</strong> ou <strong>« Dernière orbite »</strong>. Sinon, s'il reste moins de 2 cartes dans la pioche, la manche s'arrête.</li>
         </ul>
       </div>`;
   } else if (tab === 'bluff') {
@@ -2887,14 +2867,14 @@ function openRulesDetailed(tab = 'tour') {
         <h4>Points sûrs vs Bonus cachés</h4>
         <ul>
           <li><strong>Points sûrs requis pour se poser :</strong> <strong>11 pts</strong> (2j) · <strong>10 pts</strong> (3j) · <strong>9 pts</strong> (4j) · <strong>8 pts</strong> (5–6j) <em>(−1 sur Hyperion, +1 sur Ceinture de Cristal)</em>.</li>
-          <li><strong>Points sûrs</strong> = Main (collections + Colonie autonome − Avaries + Terraformeurs) + Duos joués + colonne Bluff — <strong>hors bonus cachés (majorité / mission)</strong>.</li>
+          <li><strong>Points sûrs</strong> = Main (collections + Colonie autonome − Avaries + Terraformeurs) + Duos joués + jetons Bluff — <strong>sans les bonus cachés (majorité / mission)</strong>.</li>
           <li><strong>Score complet</strong> (à la révélation) = Points sûrs + bonus cachés (majorité des Terraformeurs + Mission secrète en Ext. 1). Sur <strong>Hyperion</strong>, le seuil est vérifié au moment de l'annonce.</li>
         </ul>
       </div>
       <div class="rules-box">
         <h4>« Je me pose » vs « Dernière orbite » &amp; Fin de partie</h4>
         <ul>
-          <li><strong>Je me pose :</strong> révélation immédiate. Tout le monde marque son total complet. L'appelant gagne <strong>+1</strong> s'il a <em>strictement</em> le meilleur total complet.</li>
+          <li><strong>Je me pose :</strong> révélation immédiate. Tout le monde marque son score complet. L'appelant gagne <strong>+1</strong> s'il a <em>strictement</em> le meilleur score complet.</li>
           <li><strong>Dernière orbite :</strong> chaque autre joueur joue <strong>1 dernier tour</strong> (sans pouvoir se poser). Si l'appelant reste <em>strictement</em> 1er, il marque tout <strong>+2 pts</strong> et les autres ne gardent que <strong>Duos + Bluff</strong>. Sinon (égalité comprise), c'est l'inverse : l'appelant ne garde que <strong>Duos + Bluff</strong> et les autres marquent tout !</li>
           <li><strong>Objectif de victoire (Score + Bluff cumulés) :</strong> <strong>46 pts</strong> (2j) · <strong>38 pts</strong> (3j) · <strong>32 pts</strong> (4j) · <strong>28 pts</strong> (5j) · <strong>26 pts</strong> (6j). En cas d'égalité, celui qui s'est posé le plus souvent avec succès gagne.</li>
         </ul>

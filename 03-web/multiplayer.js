@@ -1,5 +1,5 @@
 /* ============================================================================
- * ASTROBLUFF v0.7 — CLIENT MULTIJOUEUR WEBSOCKET (FR & EN)
+ * ASTROBLUFF v0.8 — CLIENT MULTIJOUEUR WEBSOCKET (FR & EN)
  * Charge automatiquement dans 03-web/fr/jouer.html et 03-web/en/play.html.
  * ============================================================================ */
 (function () {
@@ -66,9 +66,8 @@
     passBtn: 'Pass (no move)',
     playDuo: (f, p) => `Play ${f} Duo (+${p})`,
     scrapDuo: 'Scrap Duo (+2 pts)',
-    landNow: '"Land Now!"',
-    lastOrbit: '"Last Orbit!"',
-    extraTurn: 'Extra Turn (Thruster) →',
+    landNow: '"Touchdown!"',
+    lastOrbit: '"Final Orbit!"',
     endTurn: 'End Turn →',
     claimBtn: 'Claim',
     blindBet: (p) => `Blind Bet (+${p})`,
@@ -89,7 +88,7 @@
     guarLbl: (g, t) => `Safe Pts: ${g} / ${t}`,
     bluffLbl: (b) => `Bluff: ${b >= 0 ? '+' + b : b}`,
     colonyLbl: (p) => `★ Colony +${p}`,
-    orbitAlert: (n) => `LAST ORBIT called by ${n}! Every other player gets one final turn.`,
+    orbitAlert: (n) => `FINAL ORBIT called by ${n}! Every other player gets one final turn.`,
     emptyHand: 'Your hold is empty — draw or claim a card to start!',
     connecting: 'Connecting to multiplayer server…',
     connFailed: 'Cannot reach multiplayer server. Start `node 03-web/serveur/server.js` or check the WebSocket URL.',
@@ -146,7 +145,6 @@
     scrapDuo: 'Duo de récup\' (+2 pts)',
     landNow: '« Je me pose ! »',
     lastOrbit: '« Dernière orbite ! »',
-    extraTurn: 'Rejouer (Propulseur) →',
     endTurn: 'Fin du tour →',
     claimBtn: 'Récupérer',
     blindBet: (p) => `Parier (+${p})`,
@@ -1002,11 +1000,7 @@
           db.innerHTML += `<button onclick="MP.sendAction({type:'land', kind:'pose'})" class="btn btn-teal btn-sm">${T.landNow}</button>`;
           db.innerHTML += `<button onclick="MP.sendAction({type:'land', kind:'orbite'})" class="btn btn-primary btn-sm">${T.lastOrbit}</button>`;
         }
-        if (S.extraTurnQueued) {
-          db.innerHTML += `<button onclick="MP.sendAction({type:'end_turn'})" class="btn btn-cyan btn-sm">${T.extraTurn}</button>`;
-        } else {
-          db.innerHTML += `<button onclick="MP.sendAction({type:'end_turn'})" class="btn btn-sm">${T.endTurn}</button>`;
-        }
+        db.innerHTML += `<button onclick="MP.sendAction({type:'end_turn'})" class="btn btn-sm">${T.endTurn}</button>`;
       }
 
       // Main du joueur local
@@ -1120,7 +1114,7 @@
         const sc = locCard(ev.peekSealed.card);
         const ann = ev.peekSealed.annLab ? locFam(ev.peekSealed.annLab) : '';
         showModal(`
-          <h3>📡 ${IS_EN ? 'Probe — Sealed Airlock Intel!' : 'Sonde — Espionnage du Sas scellé !'}</h3>
+          <h3>📡 ${IS_EN ? 'Probe — Sealed Spy!' : 'Sonde — Espionnage du Sas scellé !'}</h3>
           <p>${ann
             ? (IS_EN ? `Claimed <strong>"${ann}"</strong> by ${escHtml(ev.peekSealed.annByName)} — actual card:` : `Annoncée <strong>« ${ann} »</strong> par ${escHtml(ev.peekSealed.annByName)} — vraie carte :`)
             : (IS_EN ? 'Face-down card on top of the Sealed Airlock:' : 'Carte face cachée au sommet du Sas scellé :')}</p>

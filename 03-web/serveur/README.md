@@ -1,4 +1,4 @@
-# AstroBluff — Serveur Multijoueur Temps Réel (v0.7)
+# AstroBluff — Serveur Multijoueur Temps Réel (v0.8)
 
 Serveur **WebSocket autoritaire (zéro dépendance externe)** permettant de jouer à **AstroBluff** en ligne de **2 à 6 joueurs** (humains uniquement ou mixés avec des IA), avec prise en charge complète du jeu de base et des **4 extensions modulaires**.
 

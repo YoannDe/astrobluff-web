@@ -1,7 +1,7 @@
 {
   "name": "astrobluff-multiplayer-server",
-  "version": "0.7.0",
-  "description": "Serveur WebSocket autoritaire temps réel (zéro dépendance) pour AstroBluff v0.7 (2 à 6 joueurs, base + 4 extensions).",
+  "version": "0.8.0",
+  "description": "Serveur WebSocket autoritaire temps réel (zéro dépendance) pour AstroBluff v0.8 (2 à 6 joueurs, base + 4 extensions).",
   "main": "server.js",
   "engines": {
     "node": ">=18.0.0"

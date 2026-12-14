@@ -490,6 +490,7 @@
 
     <!-- TAB 7: PLAYTEST TELEMETRY -->
     <section id="sec-telemetry" class="hidden">
+      <p id="tel-scope" style="color:var(--muted);margin:0 0 10px;">Chiffres des joueurs humains uniquement : les actions des bots sont comptées à part.</p>
       <div class="kpi-grid">
         <div class="kpi">
           <div class="kpi-lbl">Manches jouées</div>
@@ -527,6 +528,14 @@
           </div>
         </h2>
         <div id="tel-duos-grid" class="grid-3"></div>
+      </div>
+
+      <div class="card">
+        <h2><span>🏁 Victoires par siège (J1 = 1er joueur de la manche 1)</span></h2>
+        <table>
+          <thead><tr><th>Joueurs</th><th>Parties</th><th>Victoires par siège (toutes tables)</th><th>Tables 100 % humaines</th><th>Victoires par siège (100 % humaines)</th></tr></thead>
+          <tbody id="tel-seats-tbody"></tbody>
+        </table>
       </div>
 
       <div class="card">
@@ -1090,6 +1099,23 @@ function renderTelemetry() {
       <div class="kpi-lbl">${lbl}</div>
       <div class="kpi-val" style="font-size:22px;">${duos[k] || 0}</div>
     </div>`).join('');
+
+  const b = t.bots || {};
+  const botActs = (b.sealedPlaced || 0) + (b.contests || 0) + (b.blindBets || 0);
+  document.getElementById('tel-scope').textContent = `Chiffres des joueurs humains uniquement. Actions de bots mises à part : ${b.sealedPlaced || 0} cartes scellées (${b.sealedPlaced ? Math.round((b.liesPlaced || 0) / b.sealedPlaced * 100) : 0} % de mensonges), ${b.contests || 0} contrôles, ${b.blindBets || 0} paris${t.roundsAllBots ? ` · ${t.roundsAllBots} manche(s) sans humain ignorée(s)` : ''}.`;
+  const pct = (n, d) => d ? Math.round(n / d * 100) + ' %' : '—';
+  const seatStr = (arr, n, tot) => Array.from({ length: n }, (_, i) => `J${i + 1} ${pct((arr || [])[i] || 0, tot)}`).join(' · ');
+  const games = Object.entries(t.games || {}).sort((x, y) => Number(x[0]) - Number(y[0]));
+  document.getElementById('tel-seats-tbody').innerHTML = games.length
+    ? games.map(([np, g]) => `
+        <tr>
+          <td style="font-weight:700;color:var(--gold);">${esc(np)} j</td>
+          <td class="mono">${g.games || 0}</td>
+          <td class="mono">${seatStr(g.seatWins, Number(np), g.games)}</td>
+          <td class="mono">${g.gamesAllHuman || 0}</td>
+          <td class="mono">${seatStr(g.seatWinsAllHuman, Number(np), g.gamesAllHuman)}</td>
+        </tr>`).join('')
+    : `<tr><td colspan="5" style="color:var(--muted);">Aucune partie terminée pour le moment.</td></tr>`;
 
   const planets = Object.entries(t.byPlanet || {}).sort((a, b) => (b[1].rounds || 0) - (a[1].rounds || 0));
   document.getElementById('tel-planets-tbody').innerHTML = planets.length

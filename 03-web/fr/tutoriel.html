@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AstroBluff v0.7 — Tutoriel & Disposition du plateau</title>
+  <title>AstroBluff v0.8 — Tutoriel & Disposition du plateau</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -65,7 +65,7 @@
           </div>
         </div>
         <div id="player-metrics" class="flex flex-wrap gap-2 text-xs">
-          <span class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] font-semibold">Seuil garanti : <span id="m-seuil" class="font-mono">11 pts</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] font-semibold">Seuil (Points sûrs) : <span id="m-seuil" class="font-mono">11 pts</span></span>
           <span class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] font-semibold">Fin de partie : <span id="m-cible" class="font-mono">46 pts</span></span>
           <button onclick="nextPlanet()" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">
             Changer de planète
@@ -131,7 +131,7 @@
                     <span class="text-xs text-[var(--muted-foreground)]">Crayon requis</span>
                   </div>
                   <div class="text-sm font-bold mt-0.5">Score + Bluff</div>
-                  <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Bluff (+2 / +1 / −2) noté en direct, jamais effacé</div>
+                  <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Jetons Bluff (±2 au Sas scellé), reportés en fin de manche</div>
                 </button>
               </div>
 
@@ -258,7 +258,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
             <div>
               <h2 class="text-base font-bold">Composez une main pour tester le barème</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Vérifiez le seuil garanti, le bonus Colonie autonome et l'effet de chaque Planète.</p>
+              <p class="text-xs text-[var(--muted-foreground)]">Vérifiez vos Points sûrs, le bonus Colonie autonome et l'effet de chaque Planète.</p>
             </div>
             <button onclick="resetCalc()" class="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--secondary)] cursor-pointer">Réinitialiser</button>
           </div>
@@ -296,14 +296,14 @@
             <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Décompte en direct</div>
             <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3.5 space-y-1">
               <div class="flex items-baseline justify-between">
-                <span class="text-xs text-[var(--muted-foreground)]">Total garanti (seuil)</span>
+                <span class="text-xs text-[var(--muted-foreground)]">Points sûrs (seuil)</span>
                 <span id="calc-guar" class="text-2xl font-bold font-mono">0</span>
               </div>
               <div id="calc-seuil-badge" class="text-xs font-semibold pt-1"></div>
             </div>
 
             <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3.5 flex items-baseline justify-between">
-              <span class="text-xs text-[var(--muted-foreground)]">Total complet (révélation)</span>
+              <span class="text-xs text-[var(--muted-foreground)]">Score complet (révélation)</span>
               <span id="calc-full" class="text-2xl font-bold font-mono text-[var(--primary)]">0</span>
             </div>
 
@@ -312,7 +312,7 @@
             <div id="calc-breakdown" class="space-y-1.5 text-xs pt-2 border-t border-[var(--border)]"></div>
           </div>
           <div class="text-xs text-[var(--muted-foreground)]">
-            Astuce : le bonus de majorité des Terraformeurs (+4 ou +6) ne compte jamais dans le seuil garanti pour se poser.
+            Astuce : le bonus de majorité des Terraformeurs (+4 ou +6) est un bonus caché : il ne compte jamais dans les Points sûrs pour se poser.
           </div>
         </aside>
       </div>
@@ -431,13 +431,13 @@
       { id: 'orion',    name: "ÉPAVE D'ORION",   biome: 'Cimetière orbital',  rule: '2 Duos différents = paire à 2 pts (sans effet). Paires identiques : 3 pts + effet.' },
       { id: 'fosse',    name: 'FOSSE SOLAIRE',   biome: 'Tempête magnétique', rule: '3 Avaries ou plus en main s’inversent et valent +3 pts chacune (au lieu de −2) !' },
       { id: 'arche',    name: 'ARCHE NOUVELLE',  biome: 'Terre promise',      rule: 'Le bonus Colonie autonome passe à +4 points.' },
-      { id: 'hyperion', name: 'HYPERION',        biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil garanti −1 (10 / 9 / 8).' },
+      { id: 'hyperion', name: 'HYPERION',        biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil −1 (10 / 9 / 8), vérifié à l’annonce.' },
       { id: 'eclipse',  name: '★ ÉCLIPSE TOTALE',biome: 'Ext. 1 · Obscur',    rule: 'Scanner interdit la pose sur le Sas ouvert (tout va sur le Sas scellé). Prime de pari = +3.' },
       { id: 'marche',   name: '★ MARCHÉ NOIR',   biome: 'Ext. 1 · Station',   rule: 'Tous les Duos valent +4 pts, mais chaque Avarie vaut −3 pts.' },
       { id: 'gravite',  name: '★ GRAVITÉ ZÉRO',  biome: 'Ext. 1 · Orbite',    rule: 'Chaque Colon vaut 2 points fixes en main.' },
       { id: 'miroir',   name: '★ PLANÈTE MIROIR',biome: 'Ext. 1 · Quantique', rule: 'Tous les gains et pertes de la colonne Bluff sont DOUBLÉS (×2) !' },
       { id: 'fantome',  name: '★ STATION FANTÔME',biome:'Ext. 1 · Abandonnée',rule: 'Pas de majorité Terraformeurs ; dès 2 Terraformeurs, chacun vaut 3 pts !' },
-      { id: 'cristal',  name: '★ CEINTURE CRISTAL',biome:'Ext. 1 · Anneau',   rule: 'Colonie autonome = +5 pts, mais le seuil garanti augmente de +1.' },
+      { id: 'cristal',  name: '★ CEINTURE CRISTAL',biome:'Ext. 1 · Anneau',   rule: 'Colonie autonome = +5 pts, mais le seuil augmente de +1.' },
     ];
 
     const ZONES = {
@@ -459,15 +459,15 @@
           'Action Scanner : piochez 2 cartes, gardez-en 1 en main, posez l’autre sur le Sas ouvert ou le Sas scellé.',
           'Fin de pioche : si moins de 2 cartes restent en fin de tour (sans atterrissage), la manche s’arrête immédiatement sans bonus de fermeture.',
         ],
-        tip: 'Le Duo Sonde regarde les 3 premières cartes, en prend 1 et remet les 2 autres dans l’ordre choisi.'
+        tip: 'Le Duo Sonde espionne la carte scellée du dessus, puis regarde 2 cartes de la pioche et en garde 1 (3 cartes s’il n’y a rien à espionner).'
       },
       sas_sealed: {
         tag: 'EMPLACEMENT DROIT · CŒUR DU BLUFF',
         title: 'Sas scellé (face cachée + annonce)',
         points: [
           'Commence vide. Toute carte posée ici (via Scanner ou Larguer) est face cachée avec une annonce à voix haute (vérité ou mensonge).',
-          'Parier à l’aveugle (Récupérer la carte scellée d’un autre joueur avec annonce active) : +2 en Bluff immédiatement.',
-          '« Contrôle ! » (avant son action, 1 max/tour) : on retourne la carte. Mensonge = +2 / −2. Vérité = −2 / +1 et le contrôleur ne peut pas la prendre ce tour.',
+          'Parier à l’aveugle (Récupérer la carte scellée d’un autre joueur avec annonce active) : +2 jetons Bluff immédiatement.',
+          '« Contrôle ! » (avant son action, 1 max/tour) : on retourne la carte. Mensonge = +2 / −2. Vérité = −2 / +2 et le contrôleur ne peut pas la prendre ce tour. Au Sas scellé, tout vaut 2.',
           'Une carte recouverte perd définitivement son annonce.',
         ],
         tip: 'Inclinez un coin de la carte vers l’onglet coloré correspondant (et le haut vers l’annonceur) pour ne jamais oublier qui a annoncé quoi.'
@@ -477,18 +477,18 @@
         title: 'Carte Planète de la manche',
         points: [
           'Révélez 1 nouvelle Planète au début de chaque manche : son effet modifie les priorités pour toute la table.',
-          'Utilisez Aurore IV (standard) pour la toute première manche de découverte.',
+          'Première partie : jouez la manche 1 sur Aurore IV sans bluff (manche d’initiation, voir les règles).',
           'Ne mélangez jamais les cartes Planète (fond sombre) dans la pioche de 58 cartes.',
         ],
         tip: 'Cliquez sur « Changer de planète » en haut pour parcourir les 9 planètes.'
       },
       sheet: {
         tag: 'SUIVI DE PARTIE',
-        title: 'Feuille de score (Score + Bluff)',
+        title: 'Feuille de score & jetons Bluff',
         points: [
-          'Notez les points de Bluff (+2 / +1 / −2) au fil de la manche dans la colonne Bluff : ils restent toujours acquis, même sur une Dernière orbite perdue.',
-          'En fin de manche, inscrivez vos points de cartes & bonus dans Score (sans réajouter Bluff).',
-          'Objectif : 46 pts (2j), 38 pts (3j), 32 pts (4j) — soit 4 à 5 manches (manche 1 : +1 Bluff pour J3 à 3j, J3/J4 à 4j).',
+          'Pendant la manche, le Bluff se compte avec des jetons (+1 / −1) : chaque gain ou perte au Sas scellé vaut 2 jetons. Ils restent toujours acquis, même sur une Dernière orbite perdue.',
+          'En fin de manche, reportez le solde de vos jetons dans Bluff, puis vos points de cartes & bonus dans Score.',
+          'Objectif : 46 pts (2j), 38 pts (3j), 32 pts (4j) — soit 4 à 5 manches (jetons de départ manche 1 : J3 +1 à 3j ; J3 +1 et J4 +2 à 4j).',
         ],
         tip: 'Aux manches suivantes, le joueur au plus bas cumul commence (rattrapage naturel).'
       },
@@ -498,7 +498,7 @@
         points: [
           'Personne ne commence avec de cartes : vous construisez votre main en jouant.',
           'Votre main reste cachée ; seules vos paires de Duos jouées sont posées face visible devant vous (+3 pts définitifs, involables).',
-          'Dès que votre total garanti atteint le seuil (11 / 10 / 9), annoncez « Je me pose » ou « Dernière orbite ».',
+          'Dès que vos Points sûrs atteignent le seuil (11 / 10 / 9), annoncez « Je me pose » ou « Dernière orbite ».',
         ],
         tip: 'Gardez en tête la Colonie autonome (+2 pts pour 1 Colon + 1 Habitat + 1 Minerai + 1 Terraformeur) !'
       },
@@ -507,7 +507,7 @@
         title: 'Les autres joueurs',
         points: [
           'Observez les paires de Duos posées devant eux et les cartes visibles qu’ils récupèrent sur le Sas ouvert.',
-          'Le Duo Abordage permet de voler 1 carte au hasard dans la main d’un adversaire (attention aux Avaries cachées !).',
+          'Le Duo Abordage pirate l’annonce du Sas scellé (vous devenez l’annonceur) ; si le Sas est vide, il vole 1 carte au hasard à un adversaire.',
           'On joue dans le sens horaire.',
         ],
         tip: 'Si un adversaire collecte déjà 2 Habitats, couvrez le 3e Habitat sur le Sas ouvert ou préparez votre atterrissage !'
@@ -647,7 +647,7 @@
 
       if (state.tutStep === 0) {
         body = `
-          <p class="text-sm text-[var(--muted-foreground)]">Vous jouez à 2 joueurs (<strong>seuil garanti : 11 pts</strong>, <strong>objectif : 46 pts</strong>). Au début de la manche, personne n’a de carte en main. On retourne 1 carte sur le <strong>Sas ouvert</strong> (<em>Minerai</em>) et 1 carte <strong>Planète</strong> : <strong>Thalassa</strong> (Habitats dès 2 modules !).</p>
+          <p class="text-sm text-[var(--muted-foreground)]">Vous jouez à 2 joueurs (<strong>seuil : 11 Points sûrs</strong>, <strong>objectif : 46 pts</strong>). Au début de la manche, personne n’a de carte en main. On retourne 1 carte sur le <strong>Sas ouvert</strong> (<em>Minerai</em>) et 1 carte <strong>Planète</strong> : <strong>Thalassa</strong> (Habitats dès 2 modules !).</p>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="rounded-xl border border-[var(--success)] bg-[var(--content)] p-3 text-center">
               <div class="text-xs font-bold text-[var(--success)]">SAS OUVERT</div>
@@ -745,12 +745,12 @@
         `;
       } else if (state.tutStep === 5) {
         body = `
-          <p class="text-sm text-[var(--muted-foreground)]">Mais si un adversaire vous a refilé une <strong>Avarie (−2 pts)</strong>, votre total garanti retombe à 9 pts (sous le seuil de 11). Les Avaries ne se jouent pas : pour vous en débarrasser volontairement, il faut choisir l’action <strong>Larguer</strong>.</p>
+          <p class="text-sm text-[var(--muted-foreground)]">Mais si un adversaire vous a refilé une <strong>Avarie (−2 pts)</strong>, vos Points sûrs retombent à 9 (sous le seuil de 11). Les Avaries ne se jouent pas : pour vous en débarrasser volontairement, il faut choisir l’action <strong>Larguer</strong>.</p>
           <div class="flex flex-wrap items-center gap-3">
             <button onclick="state.tutDumpDone=true; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--error)] text-white cursor-pointer">
               Larguer l’Avarie sur le Sas scellé (tour entier)
             </button>
-            ${state.tutDumpDone ? `<span class="text-xs font-semibold text-[var(--success)]">✓ Avarie évacuée ! Votre total garanti remonte à 11 pts (≥ 11) et vous pouvez annoncer un mensonge… ou « Avarie » pour piéger un contrôle !</span>` : ''}
+            ${state.tutDumpDone ? `<span class="text-xs font-semibold text-[var(--success)]">✓ Avarie évacuée ! Vos Points sûrs remontent à 11 (≥ 11) et vous pouvez annoncer un mensonge… ou « Avarie » pour piéger un contrôle !</span>` : ''}
           </div>
         `;
       } else if (state.tutStep === 6) {
@@ -769,7 +769,7 @@
             </div>`;
         }
         body = `
-          <p class="text-sm text-[var(--muted-foreground)]">En fin de tour, votre <strong>total garanti</strong> atteint <strong>11 pts</strong> (seuil à 2 joueurs : 11 pts). Deux façons de fermer la manche :</p>
+          <p class="text-sm text-[var(--muted-foreground)]">En fin de tour, vos <strong>Points sûrs</strong> atteignent <strong>11</strong> (seuil à 2 joueurs : 11 pts). Deux façons de fermer la manche :</p>
           <div class="flex flex-wrap gap-2.5">
             <button onclick="state.tutEndChoice='pose'; renderTutorial();" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] border border-[var(--border)] cursor-pointer">
               Annoncer « Je me pose » (+1 si 1er)
@@ -811,7 +811,7 @@
       { key: 'av',    label: 'Avaries en main (max 8)', max: 8, min: 0 },
       { key: 'duo',   label: 'Paires de Duos (3 pts)', max: 8, min: 0 },
       { key: 'duo3',  label: 'Paires boostées planète (4 pts)', max: 5, min: 0 },
-      { key: 'bluff', label: 'Colonne Bluff (paris/contrôles)', max: 12, min: -10 },
+      { key: 'bluff', label: 'Jetons Bluff (paris/contrôles)', max: 12, min: -10 },
     ];
     let calcVals = { colon: 2, hab: 3, min: 1, ter: 1, av: 0, duo: 1, duo3: 0, bluff: 1 };
 
@@ -873,10 +873,10 @@
       const sb = document.getElementById('calc-seuil-badge');
       if (guar >= seuil) {
         sb.className = 'text-xs font-semibold pt-1 text-[var(--success)]';
-        sb.textContent = `✓ Seuil garanti atteint (${seuil} pts) : vous pouvez vous poser !`;
+        sb.textContent = `✓ Seuil atteint (${seuil} Points sûrs) : vous pouvez vous poser !`;
       } else {
         sb.className = 'text-xs font-semibold pt-1 text-[var(--muted-foreground)]';
-        sb.textContent = `Il manque ${seuil - guar} pt(s) pour le seuil garanti (${seuil} pts).`;
+        sb.textContent = `Il manque ${seuil - guar} Point(s) sûr(s) pour le seuil (${seuil}).`;
       }
 
       const cp = document.getElementById('calc-colony-pill');

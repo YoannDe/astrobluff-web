@@ -6,6 +6,11 @@
 //                   + barème unique ±2 au Sas scellé + télémétrie playtest.
 // ============================================================================
 
+// Source de vérité unique : regles.json (copié dans 03-web/ par outils/sync_regles.py).
+const REGLES = require('../regles.json');
+const RS = REGLES.scoring;
+const RB = REGLES.bluff;
+
 const DUOS = ['Propulseur', 'Sonde', 'Grappin', 'Abordage', 'Contrebandier'];
 const COLONY_FAMS = ['Colon', 'Habitat', 'Minerai', 'Terraformeur'];
 const ANNOUNCE_LABS = ['Colon', 'Habitat', 'Minerai', 'Terraformeur', 'Duo', 'Avarie'];
@@ -30,15 +35,9 @@ const FLAVOR_FR = {
   Contrebandier: ['Cargo discret','Soute cachée','Passeur orbital','Navette noire'],
 };
 
-const DECK_DEF = [
-  ['Colon', 8], ['Habitat', 7], ['Minerai', 9], ['Terraformeur', 6], ['Avarie', 8],
-  ['Propulseur', 4], ['Sonde', 6], ['Grappin', 6], ['Abordage', 4],
-];
+const DECK_DEF = Object.entries(REGLES.deckBase);
 
-const CONVOI_EXTRA_CARDS = [
-  ['Colon', 3], ['Habitat', 3], ['Minerai', 3], ['Terraformeur', 2], ['Avarie', 3],
-  ['Propulseur', 2], ['Sonde', 2], ['Grappin', 1], ['Abordage', 1],
-];
+const CONVOI_EXTRA_CARDS = Object.entries(REGLES.deckConvoyExtra);
 
 const PLANETS = [
   { id: 'aurore',   name: 'AURORE IV',       nameEn: 'AURORA IV',      biome: 'Monde tempéré',      rule: 'Règles standard sans modificateur.' },
@@ -49,7 +48,7 @@ const PLANETS = [
   { id: 'orion',    name: "ÉPAVE D'ORION",   nameEn: "ORION'S WRECK",  biome: 'Cimetière orbital',  rule: '2 Duos différents = paire à 2 pts (sans effet). Paires identiques : 3 pts + effet.' },
   { id: 'fosse',    name: 'FOSSE SOLAIRE',   nameEn: 'SOLAR RIFT',     biome: 'Tempête magnétique', rule: '3 Avaries ou plus en main s\'inversent et valent +3 pts chacune (au lieu de −2) !' },
   { id: 'arche',    name: 'ARCHE NOUVELLE',  nameEn: 'NEW ARK',        biome: 'Terre promise',      rule: 'Bonus Colonie autonome = +4 points.' },
-  { id: 'hyperion', name: 'HYPERION',        nameEn: 'HYPERION',       biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil garanti −1.' },
+  { id: 'hyperion', name: 'HYPERION',        nameEn: 'HYPERION',       biome: 'Vortex orbital',     rule: 'À la révélation, chacun passe 1 carte de sa main à gauche ; seuil −1.' },
 ];
 
 const PLANETS_EXT1 = [
@@ -58,7 +57,7 @@ const PLANETS_EXT1 = [
   { id: 'gravite', ext: 'secteurs', name: 'GRAVITÉ ZÉRO',        nameEn: 'ZERO GRAVITY',  biome: 'Orbite libre ★',    rule: 'Chaque Colon vaut 2 points fixes (au lieu du barème progressif).' },
   { id: 'miroir',  ext: 'secteurs', name: 'PLANÈTE MIROIR',      nameEn: 'MIRROR PLANET', biome: 'Champ quantique ★', rule: 'Tous les gains et pertes de Bluff sont DOUBLÉS (×2) cette manche !' },
   { id: 'fantome', ext: 'secteurs', name: 'STATION FANTÔME',     nameEn: 'GHOST STATION', biome: 'Zone abandonnée ★', rule: 'Pas de majorité Terraformeurs ; dès 2 Terraformeurs en main, chacun vaut 3 pts !' },
-  { id: 'cristal', ext: 'secteurs', name: 'CEINTURE DE CRISTAL', nameEn: 'CRYSTAL BELT',  biome: 'Anneau dense ★',    rule: 'Bonus Colonie autonome = +5 points, mais le seuil garanti augmente de +1.' },
+  { id: 'cristal', ext: 'secteurs', name: 'CEINTURE DE CRISTAL', nameEn: 'CRYSTAL BELT',  biome: 'Anneau dense ★',    rule: 'Bonus Colonie autonome = +5 points, mais le seuil augmente de +1.' },
 ];
 
 const MISSIONS_EXT1 = [
@@ -79,6 +78,12 @@ const COMMANDERS_EXT3 = [
   { id: 'aria',  name: 'Gouv. Aria',   nameEn: 'Gov. Aria' },
 ];
 
+// Textes de règle des planètes : toujours ceux de regles.json.
+for (const p of [...PLANETS, ...PLANETS_EXT1]) {
+  const r = [...REGLES.planetsBase, ...REGLES.planetsExt1].find(x => x.id === p.id);
+  if (r) { p.rule = r.ruleFr; p.ruleEn = r.ruleEn; }
+}
+
 const VALID_EXTS = ['secteurs', 'contrebande', 'commandants', 'convoi'];
 
 function shuffle(a) {
@@ -91,16 +96,17 @@ function shuffle(a) {
 }
 
 function labOf(fam) { return DUOS.includes(fam) ? 'Duo' : fam; }
-function getPrimePari(pid) { return (pid === 'voile' || pid === 'eclipse') ? 3 : 2; }
+function getPrimePari(pid) { return (pid === 'voile' || pid === 'eclipse') ? RB.blindBetBonusVoileOrEclipse : RB.blindBetBonus; }
 function getThreshold(np, pid) {
-  const base = { 2: 11, 3: 10, 4: 9, 5: 8, 6: 8 }[np] || 9;
-  if (pid === 'hyperion') return base - 1;
-  if (pid === 'cristal') return base + 1;
+  const base = (REGLES.playersConfig[String(np)] || REGLES.playersConfig['4']).threshold;
+  if (pid === 'hyperion') return base + RS.thresholdDeltaHyperion;
+  if (pid === 'cristal') return base + RS.thresholdDeltaCristal;
   return base;
 }
-function getTarget(np) { return { 2: 46, 3: 38, 4: 32, 5: 28, 6: 26 }[np] || 32; }
+function getTarget(np) { return (REGLES.playersConfig[String(np)] || REGLES.playersConfig['4']).target; }
+function getRound1Comp(np, seat) { return ((REGLES.playersConfig[String(np)] || {}).round1Comp || [])[seat] || 0; }
 function duoPoints(fam, pid, cmdId = null) {
-  let pts = pid === 'marche' ? 4 : 3;
+  let pts = pid === 'marche' ? RS.duoPointsMarche : RS.duoPointsBase;
   if (cmdId === 'vex') pts += 1;
   return pts;
 }
@@ -117,14 +123,14 @@ function handBaseScore(hand, pid, cmdId = null) {
   const nMin = c.Minerai || 0;
   const nTer = c.Terraformeur || 0;
   const nAv  = c.Avarie || 0;
-  const habMin = (pid === 'thalassa' || cmdId === 'lyra') ? 2 : 3;
-  const pCol = pid === 'gravite' ? (nCol * 2) : (nCol * (nCol - 1) / 2);
-  const pHab = nHab >= habMin ? nHab * 2 : 0;
-  const pMinBase = (pid === 'kepler' && nMin >= 3) ? nMin * 2 : nMin;
+  const habMin = (pid === 'thalassa' || cmdId === 'lyra') ? RS.habitatMinThalassa : RS.habitatMin;
+  const pCol = pid === 'gravite' ? (nCol * RS.gravityColonPointsEach) : (RS.colonScale[nCol] ?? (nCol * (nCol - 1) / 2));
+  const pHab = nHab >= habMin ? nHab * RS.habitatPointsEach : 0;
+  const pMinBase = (pid === 'kepler' && nMin >= RS.mineraiKeplerMin) ? nMin * RS.mineraiKeplerPointsEach : nMin * RS.mineraiPointsEach;
   const pMin = pMinBase + (cmdId === 'soren' && nMin >= 2 ? 2 : 0);
-  const pTerBase = (pid === 'fantome' && nTer >= 2) ? (nTer * 3) : nTer;
-  const pAv  = (pid === 'fosse' && nAv >= 3) ? (nAv * 3) : (pid === 'marche' ? (nAv * -3) : (nAv * -2));
-  const colBase = pid === 'cristal' ? 5 : (pid === 'arche' ? 4 : 2);
+  const pTerBase = (pid === 'fantome' && nTer >= RS.terraformeurFantomeMin) ? (nTer * RS.terraformeurFantomePointsEach) : nTer * RS.terraformeurPointsEach;
+  const pAv  = (pid === 'fosse' && nAv >= RS.avarieFosseMin) ? (nAv * RS.avarieFossePointsEach) : (pid === 'marche' ? (nAv * RS.avarieMarchePointsEach) : (nAv * RS.avariePointsEach));
+  const colBase = pid === 'cristal' ? RS.colonyBonusCristal : (pid === 'arche' ? RS.colonyBonusArche : RS.colonyBonus);
   const pColony = hasColony(hand, cmdId) ? colBase : 0;
   return { total: pCol + pHab + pMin + pTerBase + pAv + pColony, pCol, pHab, pMin, pTerBase, pAv, pColony };
 }
@@ -231,6 +237,7 @@ class AstroBluffGame {
       speech: '',
     }));
     this.starter = 0;
+    this.firstStarter = 0;
     this.cur = 0;
     this.phase = 'action';
     this.deck = [];
@@ -238,8 +245,6 @@ class AstroBluffGame {
     this.sasSealed = [];
     this.contestedThisTurn = false;
     this.blockedSealedThisTurn = false;
-    this.extraTurnUsed = false;
-    this.extraTurnQueued = false;
     this.inOrbit = false;
     this.orbitCaller = null;
     this.orbitQueue = [];
@@ -280,8 +285,7 @@ class AstroBluffGame {
       for (const [fam, extra] of CONVOI_EXTRA_CARDS) counts[fam] = (counts[fam] || 0) + extra;
     }
     if (this.extOn('contrebande')) {
-      counts.Leurre = 4;
-      counts.Contrebandier = 4;
+      Object.assign(counts, REGLES.deckContrebandeExtra);
     }
     for (const [fam, cnt] of Object.entries(counts)) {
       for (let i = 0; i < cnt; i++) {
@@ -309,7 +313,7 @@ class AstroBluffGame {
       const p = this.players[i];
       p.hand = [];
       p.duos = [];
-      p.bluff = (this.round === 1 && this.np >= 3) ? (p.id >= 4 ? 2 : (p.id >= 2 ? 1 : 0)) : 0;
+      p.bluff = this.round === 1 ? getRound1Comp(this.np, p.id) : 0;
       p.speech = '';
       p.mission = this.extOn('secteurs') ? missionsPool[i % missionsPool.length] : null;
     }
@@ -318,8 +322,6 @@ class AstroBluffGame {
     this.phase = 'action';
     this.contestedThisTurn = false;
     this.blockedSealedThisTurn = false;
-    this.extraTurnUsed = false;
-    this.extraTurnQueued = false;
     this.inOrbit = false;
     this.orbitCaller = null;
     this.orbitQueue = [];
@@ -331,14 +333,9 @@ class AstroBluffGame {
       `— Round ${this.round} on ${this.planet.nameEn} —`,
       'good'
     );
-    if (this.round === 1 && this.np >= 3) {
-      const p1 = this.players.slice(2, 4).map(p => p.name).join(', ');
-      const p2 = this.players.slice(4).map(p => p.name).join(', ');
-      this.addLog(
-        p2 ? `Compensation manche 1 : ${p1} (+1 Bluff) · ${p2} (+2 Bluff).` : `Compensation manche 1 : ${p1} (+1 Bluff).`,
-        p2 ? `Round 1 compensation: ${p1} (+1 Bluff) · ${p2} (+2 Bluff).` : `Round 1 compensation: ${p1} (+1 Bluff).`,
-        'bluff'
-      );
+    if (this.round === 1) {
+      const comp = this.players.filter(p => p.bluff > 0).map(p => `${p.name} (+${p.bluff} Bluff)`).join(' · ');
+      if (comp) this.addLog(`Compensation manche 1 : ${comp}.`, `Round 1 compensation: ${comp}.`, 'bluff');
     }
     this.addLog(
       `${this.players[this.cur].name} commence la manche.`,
@@ -361,6 +358,7 @@ class AstroBluffGame {
     this.sasSealed.push({ card, faceUp: false, annLab, annBy: byId });
     if (annLab) {
       this.emitTelemetry('sealed_placed', {
+        isBot: !!(this.players[byId] && this.players[byId].isBot),
         isLie: annLab !== labOf(card.fam),
         isAvarie: card.fam === 'Avarie',
       });
@@ -448,10 +446,10 @@ class AstroBluffGame {
     const poser = this.players[annBy];
 
     if (top.card.fam === 'Leurre') {
-      const pen = this.addBluff(p, p.commander === 'kael' ? -1 : -2);
-      const gain = this.addBluff(poser, 3);
+      const pen = this.addBluff(p, p.commander === 'kael' ? RB.inspectTruthInspectorKael : RB.decoyInspectInspector);
+      const gain = this.addBluff(poser, RB.decoyInspectPoser);
       this.blockedSealedThisTurn = true;
-      this.emitTelemetry('contest', { outcome: 'decoy' });
+      this.emitTelemetry('contest', { outcome: 'decoy', isBot: !!p.isBot });
       p.speech = `⚡ LEURRE ! (${pen} Bluff)`;
       this.addLog(
         `⚡ LEURRE ! ${p.name} contrôle « ${annLab} » : ${p.name} ${pen}, ${poser.name} +${gain}. Carte bloquée ce tour.`,
@@ -470,10 +468,10 @@ class AstroBluffGame {
 
     const vrai = annLab === labOf(top.card.fam);
     if (vrai) {
-      const pen = this.addBluff(p, p.commander === 'kael' ? -1 : -2);
-      const gain = this.addBluff(poser, 2); // v0.8 : barème unique ±2 au Sas scellé !
+      const pen = this.addBluff(p, p.commander === 'kael' ? RB.inspectTruthInspectorKael : RB.inspectTruthInspector);
+      const gain = this.addBluff(poser, RB.inspectTruthPoser);
       this.blockedSealedThisTurn = true;
-      this.emitTelemetry('contest', { outcome: 'true' });
+      this.emitTelemetry('contest', { outcome: 'true', isBot: !!p.isBot });
       p.speech = `« Contrôle ! » Vrai (${pen})`;
       this.addLog(
         `CONTRÔLE ! ${p.name} sur « ${annLab} » : VRAI (${top.card.fam}) → ${p.name} ${pen}, ${poser.name} +${gain}.`,
@@ -490,9 +488,9 @@ class AstroBluffGame {
       };
     }
 
-    const gain = this.addBluff(p, 2);
-    const pen = this.addBluff(poser, -2);
-    this.emitTelemetry('contest', { outcome: 'false' });
+    const gain = this.addBluff(p, RB.inspectLieInspector);
+    const pen = this.addBluff(poser, RB.inspectLiePoser);
+    this.emitTelemetry('contest', { outcome: 'false', isBot: !!p.isBot });
     p.speech = `« Contrôle ! » Mensonge (+${gain}) !`;
     this.addLog(
       `CONTRÔLE ! ${p.name} sur « ${annLab} » : FAUX (${top.card.fam}) → ${p.name} +${gain}, ${poser.name} ${pen} !`,
@@ -537,9 +535,9 @@ class AstroBluffGame {
       let trapGain = 0;
       const poser = (item.annBy !== null && item.annBy !== undefined) ? this.players[item.annBy] : null;
       if (isTrap && poser) {
-        trapGain = this.addBluff(poser, poser.commander === 'nova' ? 3 : 2);
+        trapGain = this.addBluff(poser, poser.commander === 'nova' ? RB.trapRewardNova : RB.trapRewardPoser);
       }
-      if (gotPrime) this.emitTelemetry('blind_bet', { isTrap: !!isTrap });
+      if (gotPrime) this.emitTelemetry('blind_bet', { isTrap: !!isTrap, isBot: !!p.isBot });
       const annTxtFr = item.annLab ? ` (annoncée « ${item.annLab} »)` : '';
       const annTxtEn = item.annLab ? ` (claimed "${FAM_EN[item.annLab]}")` : '';
       p.speech = isTrap
@@ -610,7 +608,7 @@ class AstroBluffGame {
     }
     const pts = duoPoints(fam, this.planet.id, p.commander);
     p.duos.push({ fam, pts });
-    this.emitTelemetry('duo_played', { fam });
+    this.emitTelemetry('duo_played', { fam, isBot: !!p.isBot });
     this.addLog(
       `${p.name} pose une paire de ${fam} (+${pts} pts) !`,
       `${p.name} plays a ${FAM_EN[fam]} Duo (+${pts} pts)!`,
@@ -732,10 +730,10 @@ class AstroBluffGame {
     const d1 = duos[0];
     const d2 = duos.find(c => c.id !== d1.id && c.fam !== d1.fam) || duos[1];
     p.hand = p.hand.filter(c => c.id !== d1.id && c.id !== d2.id);
-    p.duos.push({ fam: d1.fam, pts: 2 });
+    p.duos.push({ fam: d1.fam, pts: RS.duoSalvageOrionPoints });
     this.addLog(
-      `Épave d'Orion : ${p.name} pose un Duo de récup' (+2 pts).`,
-      `Orion's Wreck: ${p.name} plays a Scrap Duo (+2 pts).`,
+      `Épave d'Orion : ${p.name} pose un Duo de récup' (+${RS.duoSalvageOrionPoints} pts).`,
+      `Orion's Wreck: ${p.name} plays a Scrap Duo (+${RS.duoSalvageOrionPoints} pts).`,
       'good'
     );
     return { ok: true };
@@ -898,6 +896,7 @@ class AstroBluffGame {
       topS.annLab = action.annLab;
       topS.annBy = p.id;
       this.emitTelemetry('sealed_placed', {
+        isBot: !!p.isBot,
         isLie: action.annLab !== labOf(topS.card.fam),
         isAvarie: topS.card.fam === 'Avarie',
       });
@@ -946,10 +945,10 @@ class AstroBluffGame {
   _actLand(p, kind) {
     if (this.inOrbit) return { ok: false, error: 'Dernière orbite déjà en cours.' };
     const th = getThreshold(this.np, this.planet.id);
-    if (this.playerGuaranteed(p) < th) return { ok: false, error: 'Seuil garanti non atteint.' };
+    if (this.playerGuaranteed(p) < th) return { ok: false, error: 'Seuil de Points sûrs non atteint.' };
     if (kind === 'pose') {
       p.speech = '« JE ME POSE ! »';
-      this.addLog(`${p.name} annonce « JE ME POSE ! »`, `${p.name} calls "LAND NOW!"`, 'good');
+      this.addLog(`${p.name} annonce « JE ME POSE ! »`, `${p.name} calls "TOUCHDOWN!"`, 'good');
       this.resolveRound('pose', p.id);
       return { ok: true };
     }
@@ -958,11 +957,10 @@ class AstroBluffGame {
       this.orbitCaller = p.id;
       this.orbitQueue = [];
       for (let k = 1; k < this.np; k++) this.orbitQueue.push((p.id + k) % this.np);
-      this.extraTurnQueued = false;
       p.speech = '« DERNIÈRE ORBITE ! »';
       this.addLog(
         `${p.name} lance la « DERNIÈRE ORBITE ! » Chaque autre joueur joue un dernier tour.`,
-        `${p.name} calls "LAST ORBIT!" Every other player gets one final turn.`,
+        `${p.name} calls "FINAL ORBIT!" Every other player gets one final turn.`,
         'bluff'
       );
       this.advanceTurn();
@@ -972,20 +970,13 @@ class AstroBluffGame {
   }
 
   _actEndTurn(p) {
-    if (!this.inOrbit && this.deck.length < 2 && !this.extraTurnQueued) {
+    if (!this.inOrbit && this.deck.length < 2) {
       this.addLog(
         `Pioche épuisée (< 2 cartes) : fin immédiate de la manche.`,
         `Deck depleted (< 2 cards): round ends immediately.`,
         'alert'
       );
       this.resolveRound('deck', null);
-      return { ok: true };
-    }
-    if (this.extraTurnQueued && (this.inOrbit || this.deck.length >= 2)) {
-      this.extraTurnQueued = false;
-      this.phase = 'action';
-      this.contestedThisTurn = false;
-      this.blockedSealedThisTurn = false;
       return { ok: true };
     }
     this.advanceTurn();
@@ -995,8 +986,6 @@ class AstroBluffGame {
   advanceTurn() {
     this.contestedThisTurn = false;
     this.blockedSealedThisTurn = false;
-    this.extraTurnUsed = false;
-    this.extraTurnQueued = false;
     this.pending = null;
 
     if (!this.inOrbit && this.deck.length < 2) {
@@ -1127,7 +1116,6 @@ class AstroBluffGame {
     }
 
     // 2. Jouer des Duos
-    let extra = false;
     let played = true;
     while (played) {
       played = false;
@@ -1141,7 +1129,7 @@ class AstroBluffGame {
           }
           const pts = duoPoints(dk, pid, cmd);
           p.duos.push({ fam: dk, pts });
-          this.emitTelemetry('duo_played', { fam: dk });
+          this.emitTelemetry('duo_played', { fam: dk, isBot: !!p.isBot });
           this.addLog(`${p.name} joue une paire de ${dk} (+${pts} pts) !`, `${p.name} plays a ${FAM_EN[dk]} Duo (+${pts} pts)!`, 'good');
           played = true;
 
@@ -1208,6 +1196,7 @@ class AstroBluffGame {
               topS.annLab = newAnn;
               topS.annBy = p.id;
               this.emitTelemetry('sealed_placed', {
+                isBot: !!p.isBot,
                 isLie: newAnn !== labOf(topS.card.fam),
                 isAvarie: topS.card.fam === 'Avarie',
               });
@@ -1252,7 +1241,7 @@ class AstroBluffGame {
     // 3. Fin de tour IA
     if (!this.inOrbit) {
       const guar = this.playerGuaranteed(p);
-      if (guar >= th && !(extra && guar < th + 3 && this.deck.length >= 2)) {
+      if (guar >= th) {
         if (guar >= th + 3 && Math.random() < 0.62) {
           this._actLand(p, 'orbite');
           return { publicEvent, privateEvents };
@@ -1268,13 +1257,6 @@ class AstroBluffGame {
       return { publicEvent, privateEvents };
     }
 
-    if (extra && (this.inOrbit || this.deck.length >= 2)) {
-      p.speech = `Rejoue grâce au Propulseur !`;
-      this.contestedThisTurn = false;
-      this.blockedSealedThisTurn = false;
-      this.phase = 'action';
-      return { publicEvent, privateEvents };
-    }
 
     this.advanceTurn();
     return { publicEvent, privateEvents };
@@ -1309,9 +1291,9 @@ class AstroBluffGame {
 
     const terCounts = this.players.map(p => p.hand.filter(c => c.fam === 'Terraformeur').length);
     const mxTer = Math.max(...terCounts);
-    const terWinIdx = (pid !== 'fantome' && mxTer >= 2 && terCounts.filter(x => x === mxTer).length === 1)
+    const terWinIdx = (pid !== 'fantome' && mxTer >= RS.terraformeurMajorityMin && terCounts.filter(x => x === mxTer).length === 1)
       ? terCounts.indexOf(mxTer) : -1;
-    const terBonusVal = pid === 'cendre' ? 6 : 4;
+    const terBonusVal = pid === 'cendre' ? RS.terraformeurMajorityBonusCendre : RS.terraformeurMajorityBonus;
 
     const details = this.players.map(p => {
       const hb = handBaseScore(p.hand, pid, p.commander);
@@ -1346,12 +1328,12 @@ class AstroBluffGame {
     let bannerEn = '';
     if (reason === 'pose') {
       if (strictlyBest(callerId)) {
-        details[callerId].finalScoreCol += 1;
-        details[callerId].note = 'Je me pose (+1)';
-        details[callerId].noteEn = 'Land Now (+1)';
+        details[callerId].finalScoreCol += RS.poseBonusSoloFirst;
+        details[callerId].note = `Je me pose (+${RS.poseBonusSoloFirst})`;
+        details[callerId].noteEn = `Touchdown (+${RS.poseBonusSoloFirst})`;
         this.players[callerId].landings++;
-        banner = `${this.players[callerId].name} s'est posé en tête et gagne +1 point !`;
-        bannerEn = `${this.players[callerId].name} landed in 1st place and scores +1 pt!`;
+        banner = `${this.players[callerId].name} s'est posé en tête et gagne +${RS.poseBonusSoloFirst} point !`;
+        bannerEn = `${this.players[callerId].name} landed in 1st place and scores +${RS.poseBonusSoloFirst} pt!`;
       } else {
         details[callerId].note = 'Posé (pas seul 1er)';
         details[callerId].noteEn = 'Landed (not solo 1st)';
@@ -1360,9 +1342,9 @@ class AstroBluffGame {
       }
     } else if (reason === 'orbite') {
       if (strictlyBest(callerId)) {
-        details[callerId].finalScoreCol += 2;
-        details[callerId].note = 'Orbite GAGNÉE (+2) !';
-        details[callerId].noteEn = 'Orbit WON (+2)!';
+        details[callerId].finalScoreCol += RS.orbitBonusSoloFirst;
+        details[callerId].note = `Orbite GAGNÉE (+${RS.orbitBonusSoloFirst}) !`;
+        details[callerId].noteEn = `Orbit WON (+${RS.orbitBonusSoloFirst})!`;
         this.players[callerId].landings++;
         for (const d of details) {
           if (d.playerId !== callerId) {
@@ -1371,18 +1353,18 @@ class AstroBluffGame {
             d.noteEn = 'Hand lost (Duos+Bluff)';
           }
         }
-        banner = `Dernière orbite RÉUSSIE par ${this.players[callerId].name} (+2 pts) ! Les autres ne gardent que Duos + Bluff.`;
-        bannerEn = `Last Orbit WON by ${this.players[callerId].name} (+2 pts)! Others keep only Duos + Bluff.`;
+        banner = `Dernière orbite RÉUSSIE par ${this.players[callerId].name} (+${RS.orbitBonusSoloFirst} pts) ! Les autres ne gardent que Duos + Bluff.`;
+        bannerEn = `Final Orbit WON by ${this.players[callerId].name} (+${RS.orbitBonusSoloFirst} pts)! Others keep only Duos + Bluff.`;
       } else {
         details[callerId].finalScoreCol = details[callerId].duoPts;
         details[callerId].note = 'Orbite PERDUE !';
         details[callerId].noteEn = 'Orbit LOST!';
         banner = `Dernière orbite RATÉE par ${this.players[callerId].name} ! Il ne garde que ses Duos + Bluff.`;
-        bannerEn = `Last Orbit FAILED by ${this.players[callerId].name}! They keep only Duos + Bluff.`;
+        bannerEn = `Final Orbit FAILED by ${this.players[callerId].name}! They keep only Duos + Bluff.`;
       }
     } else {
-      banner = `Pioche épuisée : tout le monde marque son total complet (sans bonus de fermeture).`;
-      bannerEn = `Deck depleted: everyone scores their full total (no closing bonus).`;
+      banner = `Pioche épuisée : tout le monde marque son score complet (sans bonus de fermeture).`;
+      bannerEn = `Deck depleted: everyone scores their Full Score (no closing bonus).`;
     }
 
     for (const d of details) {
@@ -1405,8 +1387,20 @@ class AstroBluffGame {
       planetId: this.planet.id,
       reason,
       orbitWon: reason === 'orbite' ? strictlyBest(callerId) : null,
+      callerIsBot: callerId !== null && callerId !== undefined ? !!this.players[callerId].isBot : null,
+      humans: this.players.filter(p => !p.isBot).length,
       np: this.np,
     });
+    if (gameOver) {
+      // Siège relatif au 1er joueur de la manche 1 (J1 = 0) : mesure l'avantage du premier joueur.
+      this.emitTelemetry('game_end', {
+        np: this.np,
+        winnerSeat: (winner.id - this.firstStarter + this.np) % this.np,
+        winnerIsBot: !!winner.isBot,
+        humans: this.players.filter(p => !p.isBot).length,
+        rounds: this.round,
+      });
+    }
 
     this.lastRoundSummary = {
       round: this.round,
@@ -1469,8 +1463,6 @@ class AstroBluffGame {
       topSealed,
       contestedThisTurn: this.contestedThisTurn,
       blockedSealedThisTurn: this.blockedSealedThisTurn,
-      extraTurnUsed: this.extraTurnUsed,
-      extraTurnQueued: this.extraTurnQueued,
       inOrbit: this.inOrbit,
       orbitCaller: this.orbitCaller,
       starter: this.starter,
@@ -1506,6 +1498,13 @@ class AstroBluffGame {
 
 module.exports = {
   AstroBluffGame,
+  // Fonctions de règle exposées pour outils/verifier_coherence.py
+  getThreshold,
+  getTarget,
+  getRound1Comp,
+  getPrimePari,
+  duoPoints,
+  handBaseScore,
   DUOS,
   COLONY_FAMS,
   ANNOUNCE_LABS,

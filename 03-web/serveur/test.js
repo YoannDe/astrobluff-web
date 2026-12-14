@@ -275,7 +275,7 @@ async function runTests() {
     assert.strictEqual(ag1.state.players[5].bluff, 2);
     await a1.close();
     await a2.close();
-    console.log('✓ 6-player Grand Convoi (v0.7 compensation +1/+2 Bluff) verified');
+    console.log('✓ 6-player Grand Convoi (regles.json round-1 tokens +1/+2) verified');
 
     // 10. Admin API: Auth, Licenses (generate/verify/revoke/cap), Extensions, Access & Rooms
     const unauth = await fetch(`${baseHttp}/api/admin/overview`);
@@ -518,6 +518,42 @@ async function runTests() {
     assert.strictEqual(rstTel.ok, true);
     assert.strictEqual(rstTel.telemetry.rounds, 0);
     console.log('✓ v0.8 Rules (±2 truth, Propulseur dump, Sonde spy, Abordage hijack) & Playtest Telemetry verified');
+
+    // 10d. Télémétrie : actions des bots exclues des compteurs humains + victoires par siège
+    {
+      const osMod = require('os');
+      const pathMod = require('path');
+      const adm = new AdminManager({ dataFile: pathMod.join(osMod.tmpdir(), `astrobluff-tel-${process.pid}-${Date.now()}.json`), adminPassword: 'test-password-123' });
+      adm.resetTelemetry();
+      adm.recordTelemetry('sealed_placed', { isBot: true, isLie: true });
+      adm.recordTelemetry('sealed_placed', { isBot: false, isLie: false });
+      adm.recordTelemetry('contest', { isBot: true, outcome: 'false' });
+      const t0 = adm.store.telemetry;
+      assert.strictEqual(t0.sealedPlaced, 1, 'Seules les poses humaines comptent à la racine');
+      assert.strictEqual(t0.liesPlaced, 0);
+      assert.strictEqual(t0.bots.sealedPlaced, 1);
+      assert.strictEqual(t0.contests, 0);
+      assert.strictEqual(t0.bots.contests, 1);
+      // Partie 100 % bots : aucune manche ni action humaine, mais une victoire par siège enregistrée
+      const gb = new AstroBluffGame([0, 1, 2].map(i => ({ name: 'Bot' + i, isBot: true })), { onTelemetry: (k, d) => adm.recordTelemetry(k, d) });
+      let guard = 0;
+      while (gb.phase !== 'game_over' && guard++ < 4000) {
+        if (gb.phase === 'round_over') { gb.startRound(); continue; }
+        gb.runBotTurn();
+      }
+      const t1 = adm.store.telemetry;
+      assert.strictEqual(gb.phase, 'game_over');
+      assert.strictEqual(t1.rounds, 0, 'Les manches sans humain sont ignorées');
+      assert(t1.roundsAllBots >= 1);
+      assert(t1.bots.sealedPlaced >= 1);
+      assert.strictEqual(t1.games['3'].games, 1);
+      assert.strictEqual(t1.games['3'].gamesAllHuman, 0);
+      assert.strictEqual(t1.games['3'].seatWins.reduce((a, b) => a + (b || 0), 0), 1);
+      // Compensation de départ lue dans regles.json (4 j : J3 +1, J4 +2)
+      const g4 = new AstroBluffGame([0, 1, 2, 3].map(i => ({ name: 'B' + i, isBot: true })), {});
+      assert.deepStrictEqual(g4.players.map(p => p.bluff), require('../regles.json').playersConfig['4'].round1Comp);
+      console.log('✓ Telemetry excludes bots (humans-only counters, seat wins per player count) & regles.json round-1 tokens verified');
+    }
 
     // 11. Durcissement sécurité : anti brute-force (x-forwarded-for falsifié ignoré), limiteur public, mot de passe prod
     let lockedOut = false;
